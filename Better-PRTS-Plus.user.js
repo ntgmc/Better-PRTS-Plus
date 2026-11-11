@@ -4480,6 +4480,10 @@ Object.entries({
 
             const finish = value => closePrtsModal(value);
             const handleKeydown = event => {
+                if (event.isComposing || event.keyCode === 229) {
+                    event.stopPropagation();
+                    return;
+                }
                 if (event.key === 'Escape') {
                     event.preventDefault();
                     event.stopPropagation();
@@ -4500,6 +4504,7 @@ Object.entries({
                 }
                 if (event.key === 'Enter' && inputEl && document.activeElement === inputEl) {
                     event.preventDefault();
+                    event.stopPropagation();
                     finish(inputEl.value);
                 }
             };
@@ -5772,6 +5777,10 @@ Object.entries({
         });
 
         const handleKeydown = event => {
+            if (event.isComposing || event.keyCode === 229) {
+                event.stopPropagation();
+                return;
+            }
             if (document.getElementById('prts-modal')) return;
             if (event.key === 'Escape') {
                 event.preventDefault();

@@ -253,6 +253,10 @@
         });
 
         const handleKeydown = event => {
+            if (event.isComposing || event.keyCode === 229) {
+                event.stopPropagation();
+                return;
+            }
             if (document.getElementById('prts-modal')) return;
             if (event.key === 'Escape') {
                 event.preventDefault();

@@ -428,6 +428,10 @@
 
             const finish = value => closePrtsModal(value);
             const handleKeydown = event => {
+                if (event.isComposing || event.keyCode === 229) {
+                    event.stopPropagation();
+                    return;
+                }
                 if (event.key === 'Escape') {
                     event.preventDefault();
                     event.stopPropagation();
@@ -448,6 +452,7 @@
                 }
                 if (event.key === 'Enter' && inputEl && document.activeElement === inputEl) {
                     event.preventDefault();
+                    event.stopPropagation();
                     finish(inputEl.value);
                 }
             };

@@ -115,6 +115,49 @@ async function checkFiltersAndDragging(page, context, theme, saved, failSave) {
   report.checks.push(`${theme}: all filter buttons fail/retry/on/off/reload, drag write failure and retry, both edges, reload, touch cancel without a write, settings usable after cancel`);
 }
 
+async function checkCompositionInput(page, theme) {
+  await page.locator('.prts-float-btn').click();
+  await page.locator('#prts-settings-accounts-button').click();
+  await page.getByRole('button', { name: '重命名 账号 1', exact: true }).click();
+  const input = page.getByRole('textbox', { name: '账号昵称' });
+  const state = () => page.evaluate(() => JSON.parse(GM_getValue('prts_plus_accounts_data')));
+  const original = await state();
+  await input.fill('zhongwen');
+  for (const event of [{ key: 'Enter', isComposing: true }, { key: 'Escape', isComposing: true }, { key: 'Enter', keyCode: 229 }]) {
+    await input.dispatchEvent('keydown', { ...event, bubbles: true, cancelable: true });
+    assert.equal(await page.locator('#prts-modal').isVisible(), true);
+    assert.equal(await input.inputValue(), 'zhongwen');
+    assert.deepEqual(await state(), original, 'candidate selection never renames an account');
+  }
+  await input.fill('中文昵称');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: '重命名 中文昵称', exact: true }).waitFor();
+  assert.equal((await state()).accountMeta[1].label, '中文昵称');
+  await page.getByRole('button', { name: '添加账号', exact: true }).click();
+  await input.fill('新账号');
+  await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
+  assert.equal(Object.keys((await state()).accountsData).length, Object.keys(original.accountsData).length);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#prts-modal').count(), 0);
+  await page.getByRole('button', { name: '导入干员数据', exact: true }).click();
+  const textarea = page.locator('#prts-import-textarea');
+  await textarea.fill('阿米娅\n克洛丝');
+  for (const event of [{ key: 'Escape', isComposing: true }, { key: 'Escape', keyCode: 229 }]) {
+    await textarea.dispatchEvent('keydown', { ...event, bubbles: true, cancelable: true });
+    assert.equal(await page.locator('#prts-import-dialog').isVisible(), true);
+    assert.equal(await textarea.inputValue(), '阿米娅\n克洛丝');
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
+  const file = path.join(output, `${theme}-import-composition.png`);
+  await page.screenshot({ path: file });
+  report.screenshots.push(file);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#prts-import-dialog').count(), 0);
+  assert.equal(await page.getByRole('button', { name: '导入干员数据', exact: true }).evaluate(el => el === document.activeElement), true);
+  assert.deepEqual((await state()).accountsData, original.accountsData, 'cancelling import preserves operator data');
+  report.checks.push(`${theme}: simulated IME Enter/Escape/229 preserve rename/add/import dialogs and data; normal Enter saves, normal Escape cancels and restores focus`);
+}
+
 async function main() {
   fs.mkdirSync(output, { recursive: true });
   const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : {}) });
@@ -258,6 +301,7 @@ async function main() {
       assert.equal(await page.locator('.prts-float-btn').evaluate(el => el === document.activeElement), true);
       assert.equal(await page.locator('.prts-float-btn').getAttribute('aria-expanded'), 'false');
       report.checks.push(`${theme}: label touch/click, Space/Tab/Escape, default/on/off, failed enable/disable/choice, retry, periodic sync, reload, real backup export/restore, 320/375/1440px`);
+      await checkCompositionInput(page, theme);
       await context.close();
     }
     assert.deepEqual(report.errors, []);

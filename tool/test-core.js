@@ -1812,6 +1812,23 @@ test('real modal buttons return distinct update choices and keep Escape local', 
   listeners.get('keydown')({ key: 'Escape', preventDefault: () => { prevented = true; }, stopPropagation: () => { stopped = true; } });
   assert.strictEqual(await escaped, null);
   assert(prevented && stopped);
+  const prompt = sandbox.showPrtsPrompt({ title: '重命名账号', inputLabel: '账号昵称' });
+  const input = document.getElementById('prts-modal').querySelector('input');
+  input.value = 'zhongwen';
+  for (const event of [{ key: 'Enter', isComposing: true }, { key: 'Escape', isComposing: true }, { key: 'Enter', keyCode: 229 }]) {
+    let composingPrevented = false, composingStopped = false;
+    listeners.get('keydown')({ ...event, preventDefault: () => { composingPrevented = true; }, stopPropagation: () => { composingStopped = true; } });
+    assert(document.getElementById('prts-modal'), 'IME candidate keys keep the prompt open');
+    assert.strictEqual(input.value, 'zhongwen');
+    assert.strictEqual(composingPrevented, false, 'candidate selection keeps its browser default');
+    assert(composingStopped, 'composition keys stay out of underlying page shortcuts');
+  }
+  input.value = '中文昵称';
+  let submitStopped = false;
+  listeners.get('keydown')({ key: 'Enter', preventDefault() {}, stopPropagation: () => { submitStopped = true; } });
+  assert.strictEqual(await prompt, '中文昵称');
+  assert(submitStopped);
+  assert.strictEqual(listeners.size, 0);
   sandbox.showPrtsToast('页面反馈', 'info', '', 0);
   assert.strictEqual(document.getElementById('prts-toast-container').parentElement, body);
 });
@@ -3854,6 +3871,16 @@ test('Escape closes only the operator import dialog and stops before settings sh
   page.document.addEventListener = (event, listener) => { if (event === 'keydown') keydown = listener; };
   page.openOperatorImportDialog();
   assert(page.document.getElementById('prts-import-dialog'));
+  const textarea = page.document.getElementById('prts-import-textarea');
+  textarea.value = '阿米娅';
+  for (const event of [{ key: 'Escape', isComposing: true }, { key: 'Escape', keyCode: 229 }]) {
+    let prevented = false, stopped = false;
+    keydown({ ...event, preventDefault: () => { prevented = true; }, stopPropagation: () => { stopped = true; } });
+    assert(page.document.getElementById('prts-import-dialog'));
+    assert.strictEqual(textarea.value, '阿米娅');
+    assert.strictEqual(prevented, false);
+    assert(stopped);
+  }
   let prevented = false, stopped = false;
   keydown({ key: 'Escape', preventDefault: () => { prevented = true; }, stopPropagation: () => { stopped = true; } });
   assert.strictEqual(page.document.getElementById('prts-import-dialog'), null);
