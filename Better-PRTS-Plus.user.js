@@ -4612,6 +4612,7 @@ Object.entries({
     const SCRIPT_IGNORED_VERSION_KEY = 'prts_plus_ignored_script_version';
     const SCRIPT_UPDATE_INTERVAL_MS = 60 * 60 * 1000;
     let scriptUpdatePending = null;
+    let scriptUpdateManual = false;
     let scriptUpdateManifest = null;
     let scriptUpdateCheckedAt = 0;
     let scriptUpdateAttemptedAt = 0;
@@ -4780,6 +4781,7 @@ Object.entries({
     betterPrtsDebug.previewScriptUpdate = previewScriptUpdate;
 
     function checkScriptUpdates(manual = false) {
+        if (manual) scriptUpdateManual = true;
         if (scriptUpdatePending) return scriptUpdatePending;
         if (!manual && !scriptUpdateManifest && Date.now() - scriptUpdateAttemptedAt < 5 * 60 * 1000) return Promise.resolve(false);
         scriptUpdatePending = (async () => {
@@ -4789,14 +4791,14 @@ Object.entries({
                     scriptUpdateManifest = await downloadScriptUpdateManifest();
                     scriptUpdateCheckedAt = Date.now();
                 }
-                return await promptScriptUpdate(scriptUpdateManifest, manual);
+                return await promptScriptUpdate(scriptUpdateManifest, scriptUpdateManual);
             } catch (error) {
                 console.warn('[Better PRTS] 检查脚本更新失败', error);
-                if (manual) showPrtsToast('检查脚本更新失败', 'error',
+                if (scriptUpdateManual) showPrtsToast('检查脚本更新失败', 'error',
                     error instanceof AggregateError ? '所有更新下载源均不可用，请稍后重试。' : error.message || '请稍后重试。');
                 return false;
             }
-        })().finally(() => { scriptUpdatePending = null; });
+        })().finally(() => { scriptUpdatePending = null; scriptUpdateManual = false; });
         return scriptUpdatePending;
     }
     function matchOperatorGroups(requiredGroups, ownedOpsSet, usedOwnedOps, allowUnknownFallbackGroup,
@@ -8307,7 +8309,19 @@ ${formatSklandImportSummary(summary)}`, 'success');
         diagnostics.body.appendChild(activityPreviewHint);
         aboutContent.appendChild(createPrtsButton({
             className: 'prts-btn prts-about-update', icon: 'checkUpdates', text: '检查脚本更新',
-            onClick: () => checkScriptUpdates(true)
+            onClick: async event => {
+                const button = event.currentTarget;
+                if (button.getAttribute('aria-busy') === 'true') return;
+                const label = button.querySelector('.bp4-button-text');
+                button.setAttribute('aria-busy', 'true');
+                button.setAttribute('aria-disabled', 'true');
+                label.textContent = '正在检查…';
+                try { await checkScriptUpdates(true); } finally {
+                    button.removeAttribute('aria-busy');
+                    button.removeAttribute('aria-disabled');
+                    label.textContent = '检查脚本更新';
+                }
+            }
         }));
 
         // 账号管理

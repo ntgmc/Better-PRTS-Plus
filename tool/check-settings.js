@@ -9,6 +9,7 @@ const output = process.env.PRTS_REVIEW_OUTPUT || fs.mkdtempSync(path.join(os.tmp
 const script = fs.readFileSync(path.join(root, 'Better-PRTS-Plus.user.js'), 'utf8');
 const resources = JSON.parse(fs.readFileSync(path.join(root, 'resources/data.json'), 'utf8'));
 const report = { checks: [], screenshots: [], errors: [] };
+const updatesOnly = process.env.PRTS_REVIEW_SCOPE === 'updates';
 
 async function checkFiltersAndDragging(page, context, theme, saved, failSave) {
   const cases = [
@@ -207,14 +208,58 @@ async function checkBackupFailure(page, theme) {
   report.checks.push(`${theme}: backup failure at each of three storage writes restores all original data, preserves page state and reload, retry restores backup and clears credentials`);
 }
 
+async function checkUpdateFeedback(page, theme) {
+  await page.locator('.prts-float-btn').click();
+  await page.locator('#prts-settings-about-button').click();
+  const button = page.locator('.prts-about-update');
+  const requests = () => page.evaluate(() => window.updateRequests.length);
+  const before = await requests();
+  assert(before > 0, 'background update download is pending');
+  await button.click();
+  assert.equal(await button.getAttribute('aria-busy'), 'true');
+  assert.equal(await button.getAttribute('aria-disabled'), 'true');
+  assert.equal(await button.textContent(), '正在检查…');
+  await page.keyboard.press('Enter');
+  assert.equal(await requests(), before, 'joining and repeated clicks never duplicate downloads');
+  for (const width of [320, 375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(250);
+    const bounds = await button.boundingBox();
+    assert(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
+    const file = path.join(output, `${theme}-${width}-update-pending.png`);
+    await page.screenshot({ path: file });
+    report.screenshots.push(file);
+  }
+  await page.evaluate(() => window.updateRequests.splice(0).forEach(request => request.onerror()));
+  await page.getByText('检查脚本更新失败', { exact: true }).waitFor();
+  await page.waitForFunction(() => !document.querySelector('.prts-about-update').hasAttribute('aria-busy'));
+  assert.equal(await button.textContent(), '检查脚本更新');
+  await button.click();
+  await page.evaluate(() => window.updateRequests.at(-1).onload({ status: 200, responseText: JSON.stringify({
+    schemaVersion: 1, releases: [{ version: GM_info.script.version, level: 'normal', notes: '当前版本' }]
+  }) }));
+  await page.getByText('当前已是最新正式版', { exact: true }).waitFor();
+  await page.waitForFunction(() => !document.querySelector('.prts-about-update').hasAttribute('aria-busy'));
+  await button.click();
+  await page.evaluate(() => window.updateRequests.at(-1).onload({ status: 200, responseText: JSON.stringify({
+    schemaVersion: 1, releases: [{ version: '99.0.0', level: 'normal', notes: '回归测试更新' }]
+  }) }));
+  await page.locator('#prts-modal').waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.prts-about-update').hasAttribute('aria-busy'));
+  assert.equal(await button.evaluate(el => el === document.activeElement), true, 'closing update dialog returns focus to the available button');
+  assert.equal(await button.getAttribute('aria-disabled'), null);
+  report.checks.push(`${theme}: pending manual check joins background download, immediate progress, no repeated downloads, failure/retry/latest/new version, dialog close focus, 320/375/1440px`);
+}
+
 async function main() {
   fs.mkdirSync(output, { recursive: true });
   const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : {}) });
   try {
     for (const theme of ['light', 'dark', 'high-contrast']) {
-      console.log(`${theme}: settings interaction and save recovery`);
+      console.log(`${theme}: ${updatesOnly ? 'update feedback' : 'settings interaction and save recovery'}`);
       const context = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: 'zh-CN', hasTouch: true });
-      await context.addInitScript(({ theme, script, resources }) => {
+      await context.addInitScript(({ theme, script, resources, updatesOnly }) => {
         localStorage.setItem('theme', JSON.stringify(theme));
         localStorage.setItem('zoot-plus-lang', JSON.stringify('cn'));
         localStorage.setItem('zoot-plus-last-noticed', String(Date.now()));
@@ -231,9 +276,14 @@ async function main() {
         window.GM_addValueChangeListener = () => 0;
         window.GM_removeValueChangeListener = () => {};
         window.GM_info = { script: { version: script.match(/^\/\/\s*@version\s+(\S+)/m)[1] } };
-        window.GM_xmlhttpRequest = options => { queueMicrotask(() => options.onerror?.({})); return { abort() {} }; };
+        window.updateRequests = [];
+        window.GM_xmlhttpRequest = options => {
+          if (updatesOnly && options.url.endsWith('/update.json')) window.updateRequests.push(options);
+          else queueMicrotask(() => options.onerror?.({}));
+          return { abort() {} };
+        };
         document.addEventListener('DOMContentLoaded', () => eval(script), { once: true });
-      }, { theme, script, resources });
+      }, { theme, script, resources, updatesOnly });
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       page.on('pageerror', error => report.errors.push({ theme, message: error.message }));
@@ -252,6 +302,11 @@ async function main() {
       const changedLayout = () => page.locator('body').evaluate(body => body.classList.contains('prts-site-redesign'));
       const failSave = value => page.evaluate(value => { window.failSettingsSave = value; }, value);
       await page.goto('https://prts.plus/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      if (updatesOnly) {
+        await checkUpdateFeedback(page, theme);
+        await context.close();
+        continue;
+      }
       await page.locator('.bp6-card').first().waitFor();
       await checkFiltersAndDragging(page, context, theme, saved, failSave);
       await open('page');

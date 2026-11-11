@@ -496,6 +496,27 @@ function createScriptUpdateHarness(saved = new Map(), version = '3.10.1') {
   });
 }
 
+test('manual update checks join background requests and always report the outcome', async () => {
+  for (const outcome of ['new', 'latest', 'failure']) {
+    const h = createScriptUpdateHarness();
+    h.sandbox.CONFIG.importantUpdatesOnly = true;
+    h.saved.set(h.api.SCRIPT_IGNORED_VERSION_KEY, '3.11.0');
+    h.sandbox.document.querySelector = () => ({});
+    const background = h.api.checkScriptUpdates();
+    assert.strictEqual(h.api.checkScriptUpdates(true), background);
+    assert.strictEqual(h.requests.length, h.api.SCRIPT_UPDATE_URLS.length, 'manual intent shares the existing downloads');
+    if (outcome === 'failure') h.requests.forEach(request => request.onerror());
+    else h.respond(releaseManifest(updateRelease(outcome === 'latest' ? '3.10.1' : '3.11.0')));
+    await background;
+    if (outcome === 'new') assert.strictEqual(h.dialogs.length, 1, 'manual intent bypasses automatic suppression');
+    else assert(h.toasts.some(toast => toast[0] === (outcome === 'latest' ? '当前已是最新正式版' : '检查脚本更新失败')));
+    const feedbackCount = h.toasts.length;
+    await h.api.checkScriptUpdates();
+    assert.strictEqual(h.toasts.length, feedbackCount, 'later background checks remain silent');
+    assert.strictEqual(h.timers.size, 0);
+  }
+});
+
 test('script versions compare numerically, order prereleases, and ignore build metadata', () => {
   const { compareScriptVersions: compare } = createScriptUpdateHarness().api;
   const ordered = ['3.9.9', '3.10.1', '3.10.10-alpha', '3.10.10-alpha.2', '3.10.10-alpha.10', '3.10.10-beta', '3.10.10', '3.10.10.1'];
@@ -1557,7 +1578,7 @@ test('repeated visible errors share one toast and timer without merging independ
   assert.strictEqual(container.lastChild.className, 'prts-toast error');
 });
 
-test('settings categories preserve controls and state while switching and collapsing submenus', () => {
+test('settings categories preserve controls and state while switching and collapsing submenus', async () => {
   const body = createTestElement('body');
   const listeners = new Map();
   const listenerOptions = new Map();
@@ -1571,13 +1592,14 @@ test('settings categories preserve controls and state while switching and collap
   document.createElement = tag => {
     const element = createTestElement(tag);
     element.events = new Map();
+    element.getAttribute = key => element.attributes.get(key) ?? null;
     element.addEventListener = (event, listener) => element.events.set(event, listener);
     element.focus = () => { document.activeElement = element; };
     return element;
   };
   document.createElementNS = (_namespace, tag) => document.createElement(tag);
   document.createTextNode = text => createTestElement('text', text);
-  let saves = 0, checks = 0;
+  let saves = 0, checks = 0, finishCheck;
   const actions = [];
   const sandbox = {
     document, window: { addEventListener() {} },
@@ -1585,7 +1607,10 @@ test('settings categories preserve controls and state while switching and collap
     SCRIPT_RELEASE_URL: 'https://github.com/ntgmc/Better-PRTS-Plus/releases',
     CONFIG: { importantUpdatesOnly: false, compatDebug: false }, CONFIG_DEFINITIONS,
     RELEASE_LEVELS: { normal: '普通更新', important: '重要更新', urgent: '紧急更新' }, BP_SELECTORS: {},
-    saveConfig: () => { saves++; }, checkScriptUpdates: manual => { assert.strictEqual(manual, true); checks++; },
+    saveConfig: () => { saves++; }, checkScriptUpdates: manual => {
+      assert.strictEqual(manual, true); checks++;
+      return new Promise(resolve => { finishCheck = resolve; });
+    },
     refreshAccountControls() {}, syncPageScaffold() {}, enhancePopover() {}, requestFilterUpdate() {},
     createSklandSyncControls: () => createTestElement(), refreshSklandSyncControls() {},
     getAccountIds: () => [1, 2, 3], addAccount() {},
@@ -1653,8 +1678,18 @@ test('settings categories preserve controls and state while switching and collap
   preference.onchange({ target: { checked: true } });
   assert.strictEqual(sandbox.CONFIG.importantUpdatesOnly, true);
   assert.strictEqual(saves, 1);
-  all(about).find(node => node.tagName === 'BUTTON' && node.textContent === '检查脚本更新')._prtsClickHandler();
+  const updateButton = all(about).find(node => node.tagName === 'BUTTON' && node.textContent === '检查脚本更新');
+  const checking = updateButton._prtsClickHandler({ currentTarget: updateButton });
+  assert.strictEqual(updateButton.getAttribute('aria-busy'), 'true');
+  assert.strictEqual(updateButton.getAttribute('aria-disabled'), 'true');
+  assert.strictEqual(updateButton.textContent, '正在检查…');
+  await updateButton._prtsClickHandler({ currentTarget: updateButton });
   assert.strictEqual(checks, 1);
+  finishCheck();
+  await checking;
+  assert.strictEqual(updateButton.getAttribute('aria-busy'), null);
+  assert.strictEqual(updateButton.getAttribute('aria-disabled'), null);
+  assert.strictEqual(updateButton.textContent, '检查脚本更新');
   assert.strictEqual(listenerOptions.get('keydown').capture, true, 'settings handle Escape before the underlying site drawer');
   let intercepted = 0;
   body.firstChild.events.get('keydown')({ stopPropagation() { intercepted++; } });

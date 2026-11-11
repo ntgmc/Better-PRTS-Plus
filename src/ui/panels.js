@@ -377,7 +377,19 @@
         diagnostics.body.appendChild(activityPreviewHint);
         aboutContent.appendChild(createPrtsButton({
             className: 'prts-btn prts-about-update', icon: 'checkUpdates', text: '检查脚本更新',
-            onClick: () => checkScriptUpdates(true)
+            onClick: async event => {
+                const button = event.currentTarget;
+                if (button.getAttribute('aria-busy') === 'true') return;
+                const label = button.querySelector('.bp4-button-text');
+                button.setAttribute('aria-busy', 'true');
+                button.setAttribute('aria-disabled', 'true');
+                label.textContent = '正在检查…';
+                try { await checkScriptUpdates(true); } finally {
+                    button.removeAttribute('aria-busy');
+                    button.removeAttribute('aria-disabled');
+                    label.textContent = '检查脚本更新';
+                }
+            }
         }));
 
         // 账号管理
