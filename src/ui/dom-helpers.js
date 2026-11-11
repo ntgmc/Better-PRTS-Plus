@@ -75,6 +75,14 @@
 
     function showPrtsToast(message, type = 'info', detail = '', duration = 4000) {
         const container = ensurePrtsToastContainer();
+        const repeatedError = type === 'error' && Array.from(container.children).find(toast =>
+            toast.classList.contains('error') && !toast.classList.contains('is-leaving') &&
+            toast.querySelector('.prts-toast-title').textContent === String(message) &&
+            toast.querySelector('.prts-toast-detail').textContent === String(detail));
+        if (repeatedError) {
+            repeatedError._prtsUpdateToast(message, type, detail, duration);
+            return repeatedError._prtsUpdateToast;
+        }
         const toast = document.createElement('div');
         const title = document.createElement('div');
         title.className = 'prts-toast-title';
@@ -100,6 +108,7 @@
                 }, nextDuration);
             }
         };
+        toast._prtsUpdateToast = update;
         update(message, type, detail, duration);
         return update;
     }

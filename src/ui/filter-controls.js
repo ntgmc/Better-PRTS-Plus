@@ -1,8 +1,21 @@
+    function saveFilterPreference(key, value) {
+        const previous = CONFIG[key];
+        CONFIG[key] = value;
+        try {
+            saveConfig();
+            return true;
+        } catch {
+            CONFIG[key] = previous;
+            showPrtsToast('筛选设置保存失败', 'error', '已保留原筛选，请重试。');
+            return false;
+        }
+    }
+
     function toggleDisplayMode() {
-        CONFIG.displayMode = (CONFIG.displayMode === 'GRAY') ? 'HIDE' : 'GRAY';
-        saveConfig();
+        if (!saveFilterPreference('displayMode', CONFIG.displayMode === 'GRAY' ? 'HIDE' : 'GRAY')) return false;
         injectFilterControls();
         requestFilterUpdate();
+        return true;
     }
 
     function toggleFilter(mode) {
@@ -10,8 +23,7 @@
             showPrtsToast('请先导入干员数据', 'warning', `当前账号：${getAccountLabel(activeAccountId)}`);
             return;
         }
-        CONFIG.filterMode = normalizeFilterMode(CONFIG.filterMode === mode ? 'NONE' : mode);
-        saveConfig();
+        if (!saveFilterPreference('filterMode', normalizeFilterMode(CONFIG.filterMode === mode ? 'NONE' : mode))) return;
         updateFilterButtonStyles();
         requestFilterUpdate();
     }
@@ -21,8 +33,7 @@
             showPrtsToast('请先导入干员数据', 'warning', `当前账号：${getAccountLabel(activeAccountId)}`);
             return;
         }
-        CONFIG.trainingCheck = !CONFIG.trainingCheck;
-        saveConfig();
+        if (!saveFilterPreference('trainingCheck', !CONFIG.trainingCheck)) return;
         updateFilterButtonStyles();
         requestFilterUpdate();
     }
@@ -85,7 +96,7 @@
             empty.appendChild(createPrtsButton({
                 id: 'btn-filter-show-all', text: '切换为置灰模式', icon: 'showAll',
                 onClick: () => {
-                    toggleDisplayMode();
+                    if (!toggleDisplayMode()) return;
                     const activeRoot = getOperationListRoot();
                     (activeRoot === document ? document.getElementById('btn-setting') : activeRoot)?.focus();
                 }

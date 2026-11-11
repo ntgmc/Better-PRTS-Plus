@@ -500,14 +500,20 @@
             container.classList.remove('is-dragging');
             container.style.transform = '';
 
-            if (hasMoved) {
+            if (hasMoved && e.type !== 'pointercancel') {
+                const previous = CONFIG.floatingPosition;
                 const viewport = window.visualViewport;
                 const midpoint = (viewport?.offsetLeft || 0) + (viewport?.width || window.innerWidth) / 2;
                 CONFIG.floatingPosition = {
                     top: (rect.top / window.innerHeight * 100).toFixed(1) + '%',
                     isRight: rect.left + rect.width / 2 >= midpoint
                 };
-                saveConfig();
+                try {
+                    saveConfig();
+                } catch {
+                    CONFIG.floatingPosition = previous;
+                    showPrtsToast('悬浮球位置保存失败', 'error', '已恢复原位置，请重新拖动。');
+                }
                 container.classList.add('is-snapping');
             }
             updateFloatingLayout();

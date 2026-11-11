@@ -1476,6 +1476,43 @@ test('script icons cover semantic uses with distinct paths and accessible 16px S
   assert.strictEqual(sandbox.createSklandIconImage().dataset.prtsIcon, 'externalSource');
 });
 
+test('repeated visible errors share one toast and timer without merging independent loading states', () => {
+  const body = createTestElement('body');
+  const timers = new Map();
+  const sandbox = {
+    document: {
+      body, createElement: createTestElement,
+      getElementById: id => body.children.find(node => node.id === id)
+    },
+    window: {
+      setTimeout: callback => { const id = Symbol(); timers.set(id, callback); return id; },
+      clearTimeout: id => timers.delete(id)
+    }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(repoRoot, 'src/ui/dom-helpers.js'), 'utf8'), sandbox);
+  const first = sandbox.showPrtsToast('保存失败', 'error', '请重试');
+  const initialTimer = [...timers.keys()][0];
+  assert.strictEqual(sandbox.showPrtsToast('保存失败', 'error', '请重试'), first);
+  const container = body.firstChild;
+  assert.strictEqual(container.children.length, 1);
+  assert.strictEqual(timers.size, 1);
+  assert(!timers.has(initialTimer), 'repeating the error restarts its visible duration');
+  sandbox.showPrtsToast('保存失败', 'error', '不同原因');
+  assert.strictEqual(container.children.length, 2, 'different error details remain visible');
+  const loading = sandbox.showPrtsToast('正在加载', 'loading', '', 0);
+  const otherLoading = sandbox.showPrtsToast('正在加载', 'loading', '', 0);
+  assert.notStrictEqual(loading, otherLoading);
+  assert.strictEqual(container.children.length, 4);
+  loading('已完成', 'success');
+  assert.strictEqual(container.children[3].className, 'prts-toast loading');
+  first('保存失败', 'error', '请重试');
+  const timeout = [...timers.values()].at(-1);
+  timeout();
+  assert(container.firstChild.classList.contains('is-leaving'));
+  assert.notStrictEqual(sandbox.showPrtsToast('保存失败', 'error', '请重试'), first, 'a fading toast cannot absorb a new error');
+  assert.strictEqual(container.lastChild.className, 'prts-toast error');
+});
+
 test('settings categories preserve controls and state while switching and collapsing submenus', () => {
   const body = createTestElement('body');
   const listeners = new Map();
@@ -3978,6 +4015,71 @@ function createFilterPage(displayMode) {
   };
   return { page, addCard, errors, cards, frames, body };
 }
+
+test('filter controls preserve saved state and cards on failed writes, then retry successfully', () => {
+  const { page, addCard, frames } = createFilterPage('GRAY');
+  const missing = addCard({ opers: [{ name: 'W' }] });
+  page.applyFilterLogic();
+  page.saveConfig();
+  const config = page.__testExports.CONFIG;
+  const write = page.GM_setValue;
+  const toasts = [];
+  page.showPrtsToast = (...args) => toasts.push(args);
+  const button = id => page.document.getElementById(id);
+  for (const [key, value, action, id] of [
+    ['filterMode', 'NONE', () => page.toggleFilter('PERFECT'), 'btn-perfect'],
+    ['filterMode', 'SUPPORT', () => page.toggleFilter('SUPPORT'), 'btn-support'],
+    ['filterMode', 'PERFECT', () => page.toggleFilter('PERFECT'), 'btn-perfect'],
+    ['displayMode', 'HIDE', () => page.toggleDisplayMode(), 'btn-setting'],
+    ['displayMode', 'GRAY', () => page.toggleDisplayMode(), 'btn-setting'],
+    ['trainingCheck', true, () => page.toggleTrainingCheck(), 'btn-training'],
+    ['trainingCheck', false, () => page.toggleTrainingCheck(), 'btn-training']
+  ]) {
+    const saved = page.GM_getValue('prts_plus_settings');
+    const previous = config[key];
+    const pressed = button(id).attributes.get('aria-pressed');
+    const pendingFrames = frames.size;
+    const cardClass = missing.card.className;
+    page.GM_setValue = () => { throw new Error('storage unavailable'); };
+    action();
+    assert.strictEqual(config[key], previous);
+    assert.strictEqual(page.GM_getValue('prts_plus_settings'), saved);
+    assert.strictEqual(button(id).attributes.get('aria-pressed'), pressed);
+    assert.strictEqual(frames.size, pendingFrames, 'failed writes do not schedule filtering');
+    page.applyFilterLogic();
+    assert.strictEqual(missing.card.className, cardClass, 'later sync retains the previous filtering');
+    assert.deepStrictEqual(toasts.at(-1), ['筛选设置保存失败', 'error', '已保留原筛选，请重试。']);
+    page.GM_setValue = write;
+    action();
+    assert.strictEqual(config[key], value);
+    assert.strictEqual(JSON.parse(page.GM_getValue('prts_plus_settings'))[key], value);
+    runOnlyCallback(frames);
+  }
+  const state = page.getCurrentAccountState();
+  state.accountsData[1] = [];
+  page.publishAccountState(state);
+  const saved = page.GM_getValue('prts_plus_settings');
+  page.toggleFilter('SUPPORT');
+  page.toggleTrainingCheck();
+  assert.strictEqual(page.GM_getValue('prts_plus_settings'), saved);
+  assert.strictEqual(toasts.at(-1)[0], '请先导入干员数据');
+});
+
+test('empty-results display recovery keeps focus and hidden cards when saving fails', () => {
+  const { page, addCard, frames } = createFilterPage('HIDE');
+  const missing = addCard({ opers: [{ name: 'W' }] });
+  page.applyFilterLogic();
+  page.showPrtsToast = () => {};
+  const button = page.document.getElementById('btn-filter-show-all');
+  button.focus();
+  const pendingFrames = frames.size;
+  page.GM_setValue = () => { throw new Error('storage unavailable'); };
+  button._prtsClickHandler();
+  assert.strictEqual(page.__testExports.CONFIG.displayMode, 'HIDE');
+  assert.strictEqual(page.document.activeElement, button);
+  assert.strictEqual(frames.size, pendingFrames);
+  assert.strictEqual(missing.card.style.display, 'none');
+});
 
 test('card status icons distinguish missing operators, support, low training and pending data', () => {
   for (const [mode, checkTraining, operator, training, icon] of [

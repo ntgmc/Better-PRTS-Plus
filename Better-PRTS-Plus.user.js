@@ -4127,6 +4127,14 @@ Object.entries({
 
     function showPrtsToast(message, type = 'info', detail = '', duration = 4000) {
         const container = ensurePrtsToastContainer();
+        const repeatedError = type === 'error' && Array.from(container.children).find(toast =>
+            toast.classList.contains('error') && !toast.classList.contains('is-leaving') &&
+            toast.querySelector('.prts-toast-title').textContent === String(message) &&
+            toast.querySelector('.prts-toast-detail').textContent === String(detail));
+        if (repeatedError) {
+            repeatedError._prtsUpdateToast(message, type, detail, duration);
+            return repeatedError._prtsUpdateToast;
+        }
         const toast = document.createElement('div');
         const title = document.createElement('div');
         title.className = 'prts-toast-title';
@@ -4152,6 +4160,7 @@ Object.entries({
                 }, nextDuration);
             }
         };
+        toast._prtsUpdateToast = update;
         update(message, type, detail, duration);
         return update;
     }
@@ -5814,11 +5823,24 @@ Object.entries({
                 : '如果没有看到新窗口，请手动打开 https://www.skland.com/index，登录后使用 Better-PRTS-Plus 导入面板。'
         );
     }
+    function saveFilterPreference(key, value) {
+        const previous = CONFIG[key];
+        CONFIG[key] = value;
+        try {
+            saveConfig();
+            return true;
+        } catch {
+            CONFIG[key] = previous;
+            showPrtsToast('筛选设置保存失败', 'error', '已保留原筛选，请重试。');
+            return false;
+        }
+    }
+
     function toggleDisplayMode() {
-        CONFIG.displayMode = (CONFIG.displayMode === 'GRAY') ? 'HIDE' : 'GRAY';
-        saveConfig();
+        if (!saveFilterPreference('displayMode', CONFIG.displayMode === 'GRAY' ? 'HIDE' : 'GRAY')) return false;
         injectFilterControls();
         requestFilterUpdate();
+        return true;
     }
 
     function toggleFilter(mode) {
@@ -5826,8 +5848,7 @@ Object.entries({
             showPrtsToast('请先导入干员数据', 'warning', `当前账号：${getAccountLabel(activeAccountId)}`);
             return;
         }
-        CONFIG.filterMode = normalizeFilterMode(CONFIG.filterMode === mode ? 'NONE' : mode);
-        saveConfig();
+        if (!saveFilterPreference('filterMode', normalizeFilterMode(CONFIG.filterMode === mode ? 'NONE' : mode))) return;
         updateFilterButtonStyles();
         requestFilterUpdate();
     }
@@ -5837,8 +5858,7 @@ Object.entries({
             showPrtsToast('请先导入干员数据', 'warning', `当前账号：${getAccountLabel(activeAccountId)}`);
             return;
         }
-        CONFIG.trainingCheck = !CONFIG.trainingCheck;
-        saveConfig();
+        if (!saveFilterPreference('trainingCheck', !CONFIG.trainingCheck)) return;
         updateFilterButtonStyles();
         requestFilterUpdate();
     }
@@ -5901,7 +5921,7 @@ Object.entries({
             empty.appendChild(createPrtsButton({
                 id: 'btn-filter-show-all', text: '切换为置灰模式', icon: 'showAll',
                 onClick: () => {
-                    toggleDisplayMode();
+                    if (!toggleDisplayMode()) return;
                     const activeRoot = getOperationListRoot();
                     (activeRoot === document ? document.getElementById('btn-setting') : activeRoot)?.focus();
                 }
@@ -8355,14 +8375,20 @@ ${formatSklandImportSummary(summary)}`, 'success');
             container.classList.remove('is-dragging');
             container.style.transform = '';
 
-            if (hasMoved) {
+            if (hasMoved && e.type !== 'pointercancel') {
+                const previous = CONFIG.floatingPosition;
                 const viewport = window.visualViewport;
                 const midpoint = (viewport?.offsetLeft || 0) + (viewport?.width || window.innerWidth) / 2;
                 CONFIG.floatingPosition = {
                     top: (rect.top / window.innerHeight * 100).toFixed(1) + '%',
                     isRight: rect.left + rect.width / 2 >= midpoint
                 };
-                saveConfig();
+                try {
+                    saveConfig();
+                } catch {
+                    CONFIG.floatingPosition = previous;
+                    showPrtsToast('悬浮球位置保存失败', 'error', '已恢复原位置，请重新拖动。');
+                }
                 container.classList.add('is-snapping');
             }
             updateFloatingLayout();

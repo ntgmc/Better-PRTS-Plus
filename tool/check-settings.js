@@ -10,6 +10,111 @@ const script = fs.readFileSync(path.join(root, 'Better-PRTS-Plus.user.js'), 'utf
 const resources = JSON.parse(fs.readFileSync(path.join(root, 'resources/data.json'), 'utf8'));
 const report = { checks: [], screenshots: [], errors: [] };
 
+async function checkFiltersAndDragging(page, context, theme, saved, failSave) {
+  const cases = [
+    ['#btn-perfect', 'filterMode', 'NONE', 'PERFECT'],
+    ['#btn-support', 'filterMode', 'NONE', 'SUPPORT'],
+    ['#btn-training', 'trainingCheck', false, true],
+    ['#btn-setting', 'displayMode', 'GRAY', 'HIDE']
+  ];
+  await failSave(true);
+  for (const [id, key, initial] of cases) {
+    await page.locator(id).click();
+    assert.equal(await saved(key), initial);
+    assert.equal(await page.locator(id).getAttribute('aria-pressed'), 'false');
+  }
+  await page.waitForTimeout(3300);
+  for (const [id] of cases) assert.equal(await page.locator(id).getAttribute('aria-pressed'), 'false', 'periodic sync cannot apply failed filter changes');
+  await page.locator('#btn-perfect').click();
+  assert.equal(await page.locator('.prts-toast.error:not(.is-leaving)').count(), 1, 'repeated filter failures share one visible message');
+  const failure = path.join(output, `${theme}-filter-save-error.png`);
+  await page.screenshot({ path: failure });
+  report.screenshots.push(failure);
+  await failSave(false);
+  for (const [id, key, initial, enabled] of cases) {
+    const button = page.locator(id);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await saved(key), enabled);
+    assert.equal(await button.getAttribute('aria-pressed'), 'true');
+    await failSave(true);
+    await page.keyboard.press('Enter');
+    assert.equal(await saved(key), enabled);
+    assert.equal(await button.getAttribute('aria-pressed'), 'true', 'a failed disable preserves the active mode');
+    await failSave(false);
+    await page.keyboard.press('Enter');
+    assert.equal(await saved(key), initial);
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+  }
+  await page.locator('#btn-support').click();
+  await page.locator('#btn-training').click();
+  await page.locator('#btn-setting').click();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  for (const id of ['#btn-support', '#btn-training', '#btn-setting']) {
+    assert.equal(await page.locator(id).getAttribute('aria-pressed'), 'true', 'filters survive reload');
+    await page.locator(id).click();
+  }
+  const ball = page.locator('.prts-float-btn');
+  const container = page.locator('#prts-float-container');
+  const drag = async (x, y) => {
+    await ball.focus();
+    await page.waitForTimeout(400);
+    const start = await ball.boundingBox();
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+  };
+  const assertPosition = async position => {
+    const actual = await container.evaluate(el => ({ top: parseFloat(el.style.top), right: el.classList.contains('snap-right'), dragging: el.classList.contains('is-dragging') }));
+    assert.equal(actual.dragging, false);
+    assert.equal(actual.right, position.isRight);
+    assert(Math.abs(actual.top - parseFloat(position.top) / 100 * 812) < 2);
+  };
+  const original = await saved('floatingPosition');
+  await failSave(true);
+  await drag(35, 180);
+  assert.deepEqual(await saved('floatingPosition'), original);
+  await assertPosition(original);
+  await page.getByText('悬浮球位置保存失败', { exact: true }).last().waitFor();
+  await failSave(false);
+  await drag(35, 180);
+  const moved = await saved('floatingPosition');
+  assert.equal(moved.isRight, false);
+  await assertPosition(moved);
+  assert.equal(await ball.getAttribute('aria-expanded'), 'false', 'dragging does not open settings');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await ball.waitFor();
+  await assertPosition(moved);
+  // Chromium sends a genuine pointercancel through its touch input pipeline.
+  const writes = await page.evaluate(() => window.settingsWrites || 0);
+  await ball.focus();
+  await page.waitForTimeout(400);
+  const point = await ball.boundingBox();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point.x + 24, y: point.y + 24 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 340, y: 280 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  await cdp.detach();
+  assert.equal(await page.evaluate(() => window.settingsWrites || 0), writes, 'cancelled dragging never writes storage');
+  assert.deepEqual(await saved('floatingPosition'), moved);
+  await assertPosition(moved);
+  await ball.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#prts-settings-page-button').click();
+  const file = path.join(output, `${theme}-left-settings-after-cancel.png`);
+  await page.screenshot({ path: file });
+  report.screenshots.push(file);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await drag(340, 350);
+  const right = await saved('floatingPosition');
+  assert.equal(right.isRight, true);
+  await assertPosition(right);
+  report.checks.push(`${theme}: all filter buttons fail/retry/on/off/reload, drag write failure and retry, both edges, reload, touch cancel without a write, settings usable after cancel`);
+}
+
 async function main() {
   fs.mkdirSync(output, { recursive: true });
   const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : {}) });
@@ -23,10 +128,11 @@ async function main() {
         localStorage.setItem('zoot-plus-last-noticed', String(Date.now()));
         window.GM_getValue = (key, fallback) => key === 'prts_plus_resources_v1'
           ? JSON.stringify({ checkedAt: Date.now(), data: resources })
-          : sessionStorage.getItem(key) ?? (key === 'prts_plus_settings'
-            ? JSON.stringify({ activityShortcuts: false, autoLoadMore: false, markFollowedAuthors: false }) : fallback);
+          : sessionStorage.getItem(key) ?? (key === 'prts_plus_user_ops_1' ? JSON.stringify(['芬', '克洛丝']) : undefined) ?? (key === 'prts_plus_settings'
+            ? JSON.stringify({ activityShortcuts: false, autoLoadMore: false, markFollowedAuthors: false, filterMode: 'NONE', displayMode: 'GRAY', trainingCheck: false, floatingPosition: { top: '40%', isRight: true } }) : fallback);
         window.GM_setValue = (key, value) => {
           if (window.failSettingsSave && key === 'prts_plus_settings') throw new Error('Simulated settings storage failure');
+          if (key === 'prts_plus_settings') window.settingsWrites = (window.settingsWrites || 0) + 1;
           sessionStorage.setItem(key, value);
         };
         window.GM_addStyle = css => { const style = document.createElement('style'); style.textContent = css; (document.head || document.documentElement).append(style); };
@@ -55,6 +161,7 @@ async function main() {
       const failSave = value => page.evaluate(value => { window.failSettingsSave = value; }, value);
       await page.goto('https://prts.plus/', { waitUntil: 'domcontentloaded', timeout: 45000 });
       await page.locator('.bp6-card').first().waitFor();
+      await checkFiltersAndDragging(page, context, theme, saved, failSave);
       await open('page');
       const toggle = page.getByRole('checkbox', { name: '全站样式优化', exact: true });
       const label = page.getByText('全站样式优化', { exact: true });
@@ -130,6 +237,7 @@ async function main() {
       await open('page');
       await label.click();
       assert.equal(await saved('siteRedesign'), false);
+      for (const id of ['#btn-support', '#btn-training', '#btn-setting']) await page.locator(id).click();
       await open('accounts');
       const chooserEvent = page.waitForEvent('filechooser');
       await page.getByRole('button', { name: '导入全部配置', exact: true }).click();
@@ -140,6 +248,10 @@ async function main() {
       assert.equal(await toggle.isChecked(), true);
       assert.equal(await changedLayout(), true);
       assert.equal(await saved('trainingPromptStyle'), 'DETAILED');
+      assert.equal(await saved('filterMode'), 'NONE');
+      assert.equal(await saved('trainingCheck'), false);
+      assert.equal(await saved('displayMode'), 'GRAY');
+      assert.deepEqual(await saved('floatingPosition'), JSON.parse(fs.readFileSync(backup, 'utf8')).preferences.floatingPosition);
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('#prts-settings-page-button').evaluate(el => el === document.activeElement), true);
       await page.keyboard.press('Escape');
