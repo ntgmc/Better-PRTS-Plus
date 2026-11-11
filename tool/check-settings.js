@@ -158,6 +158,55 @@ async function checkCompositionInput(page, theme) {
   report.checks.push(`${theme}: simulated IME Enter/Escape/229 preserve rename/add/import dialogs and data; normal Enter saves, normal Escape cancels and restores focus`);
 }
 
+async function checkBackupFailure(page, theme) {
+  const backup = JSON.parse(fs.readFileSync(path.join(output, `${theme}-backup.json`), 'utf8'));
+  backup.accountsData[1] = ['阿米娅'];
+  backup.accountsTraining[1] = {};
+  backup.accountMeta[1].label = '备份验证账号';
+  backup.preferences.filterMode = 'PERFECT';
+  backup.preferences.config.siteRedesign = false;
+  const file = path.join(output, `${theme}-failure-backup.json`);
+  fs.writeFileSync(file, JSON.stringify(backup));
+  // Synthetic credentials stay in the isolated script store and are never sent to a service.
+  await page.evaluate(() => sessionStorage.setItem('prts_plus_skland_sync', JSON.stringify({
+    consentVersion: 2, mode: 'plaintext', plaintextConsentVersion: 1, autoRefresh: false,
+    accounts: { 1: { uid: '111111111', credential: 'test-simulated-credential' } }
+  })));
+  const snapshot = () => page.evaluate(() => Object.fromEntries(
+    ['prts_plus_accounts_data', 'prts_plus_settings', 'prts_plus_skland_sync'].map(key => [key, GM_getValue(key)])));
+  const original = await snapshot();
+  const restore = async () => {
+    if (await page.locator('.prts-float-btn').getAttribute('aria-expanded') === 'false') await page.locator('.prts-float-btn').click();
+    if (await page.locator('#prts-settings-accounts-button').getAttribute('aria-expanded') === 'false') await page.locator('#prts-settings-accounts-button').click();
+    const importButton = page.getByRole('button', { name: '导入全部配置', exact: true });
+    const chooser = page.waitForEvent('filechooser');
+    await importButton.click();
+    await (await chooser).setFiles(file);
+    await page.getByRole('button', { name: '确认导入', exact: true }).click();
+  };
+  for (const key of ['prts_plus_skland_sync', 'prts_plus_accounts_data', 'prts_plus_settings']) {
+    await page.evaluate(key => { window.failRestoreKey = key; }, key);
+    await restore();
+    await page.getByText('未能保存备份，已保留原账号、设置和森空岛凭据。请重试。', { exact: true }).last().waitFor();
+    assert.deepEqual(await snapshot(), original, `${key}: restores all previously written values`);
+    await page.waitForTimeout(3300);
+    assert.equal(await page.getByRole('button', { name: '重命名 中文昵称', exact: true }).count(), 1);
+    assert.equal(await page.locator('body').evaluate(el => el.classList.contains('prts-site-redesign')), true);
+  }
+  await page.evaluate(() => { window.failRestoreKey = null; });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.deepEqual(await snapshot(), original, 'failed restore leaves original values intact after reload');
+  await restore();
+  await page.getByText('全部配置导入成功', { exact: true }).last().waitFor();
+  const result = await snapshot();
+  assert.equal(JSON.parse(result.prts_plus_accounts_data).accountMeta[1].label, '备份验证账号');
+  assert.deepEqual(JSON.parse(result.prts_plus_accounts_data).accountsData[1], ['阿米娅']);
+  assert.equal(JSON.parse(result.prts_plus_settings).siteRedesign, false);
+  assert.equal(JSON.parse(result.prts_plus_settings).filterMode, 'PERFECT');
+  assert.deepEqual(JSON.parse(result.prts_plus_skland_sync).accounts, {});
+  report.checks.push(`${theme}: backup failure at each of three storage writes restores all original data, preserves page state and reload, retry restores backup and clears credentials`);
+}
+
 async function main() {
   fs.mkdirSync(output, { recursive: true });
   const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : {}) });
@@ -174,7 +223,7 @@ async function main() {
           : sessionStorage.getItem(key) ?? (key === 'prts_plus_user_ops_1' ? JSON.stringify(['芬', '克洛丝']) : undefined) ?? (key === 'prts_plus_settings'
             ? JSON.stringify({ activityShortcuts: false, autoLoadMore: false, markFollowedAuthors: false, filterMode: 'NONE', displayMode: 'GRAY', trainingCheck: false, floatingPosition: { top: '40%', isRight: true } }) : fallback);
         window.GM_setValue = (key, value) => {
-          if (window.failSettingsSave && key === 'prts_plus_settings') throw new Error('Simulated settings storage failure');
+          if ((window.failSettingsSave && key === 'prts_plus_settings') || window.failRestoreKey === key) throw new Error('Simulated settings storage failure');
           if (key === 'prts_plus_settings') window.settingsWrites = (window.settingsWrites || 0) + 1;
           sessionStorage.setItem(key, value);
         };
@@ -302,6 +351,7 @@ async function main() {
       assert.equal(await page.locator('.prts-float-btn').getAttribute('aria-expanded'), 'false');
       report.checks.push(`${theme}: label touch/click, Space/Tab/Escape, default/on/off, failed enable/disable/choice, retry, periodic sync, reload, real backup export/restore, 320/375/1440px`);
       await checkCompositionInput(page, theme);
+      await checkBackupFailure(page, theme);
       await context.close();
     }
     assert.deepEqual(report.errors, []);

@@ -5470,10 +5470,40 @@ Object.entries({
         const nextState = createAccountState(backup);
         const preferences = normalizeBackupPreferences(backup.preferences);
         const nextConfig = normalizeConfig({ ...preferences.config, ...preferences });
-        clearSklandSavedAccounts();
-        commitAccountState(nextState);
+        const previous = new Map([
+            [SKLAND_SYNC_KEY, GM_getValue(SKLAND_SYNC_KEY, JSON.stringify(readSklandSyncStore()))],
+            [ACCOUNTS_DATA_KEY, GM_getValue(ACCOUNTS_DATA_KEY, serializeAccountState(getCurrentAccountState()))],
+            [CONFIG_KEY, GM_getValue(CONFIG_KEY, JSON.stringify(normalizeConfig(CONFIG)))]
+        ]);
+        const written = [];
+        try {
+            clearSklandSavedAccounts();
+            written.push(SKLAND_SYNC_KEY);
+            GM_setValue(ACCOUNTS_DATA_KEY, serializeAccountState(nextState));
+            written.push(ACCOUNTS_DATA_KEY);
+            GM_setValue(CONFIG_KEY, JSON.stringify(nextConfig));
+        } catch {
+            let rollbackFailed = false;
+            for (const key of written.reverse()) {
+                // 账号未能还原时，不能把旧凭据重新绑定到已改变的账号。
+                if (key === SKLAND_SYNC_KEY && rollbackFailed) continue;
+                try { GM_setValue(key, previous.get(key)); } catch { rollbackFailed = true; }
+            }
+            if (rollbackFailed) {
+                publishAccountState(resolveStoredAccountState(readAccountStorageSnapshot()).state);
+                Object.assign(CONFIG, normalizeConfig(GM_getValue(CONFIG_KEY)));
+                refreshAccountStateUi(true);
+                refreshSklandSyncControls();
+                syncPageScaffold();
+                throw new Error('导入未完成，部分数据未能还原。请刷新页面核对账号与设置，再重新导入备份；森空岛凭据需重新导入。');
+            }
+            throw new Error('未能保存备份，已保留原账号、设置和森空岛凭据。请重试。');
+        }
+        publishAccountState(nextState);
         Object.assign(CONFIG, nextConfig);
-        saveConfig();
+        Object.entries(CONFIG_DEFINITIONS).forEach(([key, definition]) => {
+            if (definition.reloadOnDisable && CONFIG[key]) enabledReloadSettings.add(key);
+        });
 
         refreshAccountStateUi(true);
         refreshSklandSyncControls();

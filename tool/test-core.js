@@ -2446,6 +2446,70 @@ test('backup round trips every registered option and restores unified settings',
   }
 });
 
+test('backup restore rolls back each failed storage step before publishing account or setting changes', () => {
+  for (const failedKey of ['prts_plus_skland_sync', 'prts_plus_accounts_data', CONFIG_KEY]) {
+    const initial = createAccountState({ accountsData: { 1: ['阿米娅'] }, accountMeta: { 1: { label: '当前账号' } } });
+    const sync = JSON.stringify({ consentVersion: 2, mode: 'plaintext', plaintextConsentVersion: 1, autoRefresh: false,
+      accounts: { 1: { uid: '111111111', credential: 'test-simulated-credential' } } });
+    const saved = new Map([
+      ['prts_plus_accounts_data', serializeAccountState(initial)],
+      [CONFIG_KEY, JSON.stringify({ filterMode: 'PERFECT', operatorAvatars: false })],
+      ['prts_plus_skland_sync', sync]
+    ]);
+    const page = createAccountPage(saved, 'prts.plus');
+    const before = new Map(saved);
+    const oldConfig = hostObject(page.__testExports.CONFIG);
+    const backup = hostObject(page.buildAccountsBackup());
+    backup.accountsData[1] = ['W'];
+    backup.accountMeta[1].label = '备份账号';
+    backup.preferences.filterMode = 'SUPPORT';
+    backup.preferences.config.operatorAvatars = true;
+    let uiUpdates = 0;
+    page.refreshAccountStateUi = page.refreshSklandSyncControls = page.syncPageScaffold = () => { uiUpdates++; };
+    page.GM_setValue = (key, value) => {
+      if (key === failedKey) throw new Error('storage unavailable');
+      saved.set(key, value);
+    };
+    assert.throws(() => page.applyAccountsBackup(backup), /已保留原账号、设置和森空岛凭据/);
+    assert.deepStrictEqual([...saved], [...before]);
+    assert.deepStrictEqual(hostObject(page.getCurrentAccountState()), hostObject(initial));
+    assert.deepStrictEqual(hostObject(page.__testExports.CONFIG), oldConfig);
+    assert.strictEqual(uiUpdates, 0, 'failed restores publish no partial state');
+    assert.strictEqual(page.needsSettingsReload(), false);
+    page.GM_setValue = (key, value) => saved.set(key, value);
+    page.applyAccountsBackup(backup);
+    assert.deepStrictEqual(hostArray(page.getCurrentAccountState().accountsData[1]), ['W']);
+    assert.strictEqual(page.__testExports.CONFIG.filterMode, 'SUPPORT');
+    assert.deepStrictEqual(hostObject(page.readSklandSyncStore().accounts), {});
+    page.__testExports.CONFIG.operatorAvatars = false;
+    assert.strictEqual(page.needsSettingsReload(), true, 'successful restore tracks enabled DOM enhancements');
+  }
+});
+
+test('backup restore reports rollback failure and never reattaches old credentials to changed accounts', () => {
+  const initial = createAccountState({ accountsData: { 1: ['阿米娅'] } });
+  const saved = new Map([
+    ['prts_plus_accounts_data', serializeAccountState(initial)],
+    [CONFIG_KEY, JSON.stringify({ filterMode: 'PERFECT' })],
+    ['prts_plus_skland_sync', JSON.stringify({ consentVersion: 2, mode: 'plaintext', plaintextConsentVersion: 1,
+      autoRefresh: false, accounts: { 1: { uid: '111111111', credential: 'test-simulated-credential' } } })]
+  ]);
+  const page = createAccountPage(saved, 'prts.plus');
+  const backup = hostObject(page.buildAccountsBackup());
+  backup.accountsData[1] = ['W'];
+  backup.preferences.filterMode = 'SUPPORT';
+  page.refreshAccountStateUi = page.refreshSklandSyncControls = page.syncPageScaffold = () => {};
+  let accountWrites = 0;
+  page.GM_setValue = (key, value) => {
+    if (key === CONFIG_KEY || (key === 'prts_plus_accounts_data' && ++accountWrites > 1)) throw new Error('storage unavailable');
+    saved.set(key, value);
+  };
+  assert.throws(() => page.applyAccountsBackup(backup), /部分数据未能还原/);
+  assert.deepStrictEqual(hostArray(page.getCurrentAccountState().accountsData[1]), ['W']);
+  assert.strictEqual(page.__testExports.CONFIG.filterMode, 'PERFECT');
+  assert.deepStrictEqual(hostObject(page.readSklandSyncStore().accounts), {});
+});
+
 function hostArray(value) {
   return Array.from(value);
 }
