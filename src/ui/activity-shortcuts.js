@@ -62,7 +62,9 @@
         const filter = (CONFIG.activityShortcuts || activityPreview) && !isFilterDisabledPage() ? getStageFilter() : null;
         const activities = filter ? getActiveActivities(activityPreview || activitySchedule) : [];
         if (!activities.length) {
+            const restoreFocus = panel?.contains(document.activeElement);
             panel?.remove();
+            if (restoreFocus) document.querySelector('.prts-float-btn')?.focus({ preventScroll: true });
             return;
         }
         if (!panel) {
@@ -103,8 +105,15 @@
                         document.querySelector('.prts-float-btn')?.focus({ preventScroll: true });
                         return;
                     }
+                    const previous = CONFIG.activityShortcuts;
                     CONFIG.activityShortcuts = false;
-                    saveConfig();
+                    try {
+                        saveConfig();
+                    } catch {
+                        CONFIG.activityShortcuts = previous;
+                        showPrtsToast('活动浮窗关闭失败', 'error', '已保留浮窗，请重试。');
+                        return;
+                    }
                     refreshAccountControls();
                     panel.remove();
                     document.querySelector('.prts-float-btn')?.focus({ preventScroll: true });
@@ -142,8 +151,9 @@
         if (select.value !== activity.id) select.value = activity.id;
         const signature = JSON.stringify(activity);
         const body = panel.querySelector('.prts-activity-body');
+        const focusedStage = body.contains(document.activeElement) ? document.activeElement.dataset.activityStage : null;
+        const scrollTop = body.dataset.activityId === activity.id ? body.scrollTop : 0;
         if (panel.dataset.signature !== signature) {
-            if (body.dataset.activityId !== activity.id) body.scrollTop = 0;
             body.dataset.activityId = activity.id;
             body.replaceChildren();
             const heading = document.createElement('h2');
@@ -185,6 +195,7 @@
                 body.appendChild(section);
             }
             panel.dataset.signature = signature;
+            body.scrollTop = scrollTop;
         }
         const groups = new Map(activity.groups.flatMap(group =>
             group.stages.map(stage => [stage.id, { group, stage }])));
@@ -197,4 +208,9 @@
                 : group.state === 'ended' ? ' · 已结束' : !level ? ' · 作业站尚未收录' : ''}`;
             button.setAttribute('aria-pressed', String(Boolean(level) && filter.value === level.stageId));
         });
+        if (focusedStage) {
+            const target = Array.from(body.querySelectorAll('[data-activity-stage]')).find(button =>
+                button.dataset.activityStage === focusedStage && !button.disabled);
+            if (target !== document.activeElement) (target || panel.querySelector('summary')).focus({ preventScroll: true });
+        }
     }

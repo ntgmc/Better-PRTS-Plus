@@ -1108,6 +1108,8 @@ function createActivityHarness(now = 2100, width = 1280, data = activityFixture(
   const document = { body, getElementById: id => all(body).find(node => node.id === id) || null,
     querySelector: () => null, createElement: tag => {
       const element = createTestElement(tag);
+      element.contains = target => all(element).includes(target);
+      element.focus = () => { document.activeElement = element; };
       element.querySelectorAll = selector => all(element).filter(node => selector === '[data-activity-stage]' && node.dataset.activityStage);
       return element;
     } };
@@ -1212,6 +1214,48 @@ test('activity panel preserves nodes on sync, selects canonical levels, locks un
   assert.strictEqual(body.children.length, 0);
   const mobile = createActivityHarness(2100, 320);
   mobile.sandbox.syncActivityShortcuts(); assert.strictEqual(mobile.body.firstChild.firstChild.open, false);
+});
+
+test('activity close failures retain the panel and preference until a successful retry', () => {
+  const { sandbox, body, saved, toasts } = createActivityHarness();
+  sandbox.syncActivityShortcuts();
+  const panel = body.firstChild;
+  const save = sandbox.saveConfig;
+  sandbox.saveConfig = () => { throw new Error('storage unavailable'); };
+  panel.lastChild.focus();
+  panel.lastChild.onclick();
+  assert.strictEqual(sandbox.CONFIG.activityShortcuts, true);
+  assert.strictEqual(saved.size, 0);
+  sandbox.syncActivityShortcuts();
+  assert.strictEqual(body.firstChild, panel);
+  assert.strictEqual(sandbox.document.activeElement, panel.lastChild);
+  assert.deepStrictEqual(toasts.at(-1), ['活动浮窗关闭失败', 'error', '已保留浮窗，请重试。']);
+  sandbox.saveConfig = save;
+  panel.lastChild.onclick();
+  assert.strictEqual(sandbox.CONFIG.activityShortcuts, false);
+  assert.strictEqual(JSON.parse(saved.get('config')).activityShortcuts, false);
+  assert.strictEqual(body.children.length, 0);
+});
+
+test('activity updates preserve stage focus and scrolling and recover when the focused stage expires', () => {
+  const { sandbox, body, all, setNow } = createActivityHarness(1900);
+  sandbox.syncActivityShortcuts();
+  const panel = body.firstChild;
+  const content = panel.querySelector('.prts-activity-body');
+  const stage = () => all(content).find(node => node.dataset.activityStage === 'old_10');
+  stage().focus();
+  content.scrollTop = 80;
+  setNow(2100); sandbox.syncActivityShortcuts();
+  assert.strictEqual(content.scrollTop, 80);
+  assert.strictEqual(sandbox.document.activeElement, stage(), 'opening EX keeps focus on the existing normal stage');
+  setNow(3501); sandbox.syncActivityShortcuts();
+  assert.strictEqual(sandbox.document.activeElement, panel.querySelector('summary'), 'an expired focused stage returns to the summary');
+  const ball = createTestElement('button');
+  ball.focus = () => { sandbox.document.activeElement = ball; };
+  sandbox.document.querySelector = () => ball;
+  setNow(4001); sandbox.syncActivityShortcuts();
+  assert.strictEqual(body.children.length, 0);
+  assert.strictEqual(sandbox.document.activeElement, ball, 'ending the entire activity restores the settings entry');
 });
 
 test('activity expansion survives route changes and remounts while keyboard focus only collapses actual overlaps', () => {
