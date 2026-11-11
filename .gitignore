@@ -11,6 +11,7 @@ tool/*
 !tool/test-skland-sync.js
 !tool/check-skland-sync.js
 !tool/check-site-redesign.js
+!tool/check-settings.js
 !tool/check-followed-authors.js
 !tool/check-blocked-authors.js
 !tool/test-blocked-authors.js

@@ -3808,6 +3808,18 @@ Object.entries({
         line-height: 1.5;
     }
     .prts-panel-item:last-child { border-bottom: 0; }
+    .prts-panel-toggle { cursor: pointer; }
+    .prts-panel-toggle:is(:hover, :focus-within) { background: var(--prts-color-surface-hover); }
+    .prts-settings-error {
+        margin-bottom: var(--prts-space-2);
+        padding: var(--prts-space-2);
+        border-left: 3px solid var(--prts-color-danger);
+        background: var(--prts-color-surface-muted);
+        color: var(--prts-color-text);
+        font-size: 13px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
     .prts-panel-choice { align-items: flex-start; flex-direction: column; gap: var(--prts-space-2); padding: var(--prts-space-3) 0; }
     .prts-panel-segments {
         display: flex;
@@ -4288,8 +4300,8 @@ Object.entries({
     }
 
     function createPrtsSwitch({ label, checked, onChange, configKey, icon = null } = {}) {
-        const item = document.createElement('div');
-        item.className = 'prts-panel-item';
+        const item = document.createElement('label');
+        item.className = 'prts-panel-item prts-panel-toggle';
 
         const labelText = document.createElement('span');
         labelText.className = 'prts-panel-item-label';
@@ -4299,7 +4311,7 @@ Object.entries({
         textEl.textContent = label || '';
         labelText.appendChild(textEl);
 
-        const switchLabel = document.createElement('label');
+        const switchLabel = document.createElement('span');
         switchLabel.className = 'prts-switch';
 
         const input = document.createElement('input');
@@ -8125,6 +8137,13 @@ ${formatSklandImportSummary(summary)}`, 'success');
             '作业卡片': cards.body, '页面增强': pageEnhancements.body,
             '黑名单': blacklist.body, '脚本更新': aboutContent, '诊断': diagnostics.body
         };
+        Object.values(groupContents).forEach(target => {
+            const error = document.createElement('div');
+            error.className = 'prts-settings-error';
+            error.setAttribute('role', 'alert');
+            error.hidden = true;
+            target.appendChild(error);
+        });
         Object.entries(CONFIG_DEFINITIONS).forEach(([key, definition]) => {
             if (!definition.group) return;
             const target = groupContents[definition.group];
@@ -8135,8 +8154,20 @@ ${formatSklandImportSummary(summary)}`, 'success');
                 target.appendChild(groupTitle);
             }
             const onChange = value => {
+                const previous = CONFIG[key];
+                const error = target.querySelector('.prts-settings-error');
                 CONFIG[key] = value;
-                saveConfig();
+                try {
+                    saveConfig();
+                } catch {
+                    CONFIG[key] = previous;
+                    refreshAccountControls();
+                    error.textContent = `未能保存“${definition.label}”，已恢复原设置。请重试。`;
+                    error.hidden = false;
+                    error.scrollIntoView({ block: 'nearest' });
+                    return;
+                }
+                error.hidden = true;
                 refreshAccountControls();
                 syncPageScaffold();
                 document.querySelectorAll(BP_SELECTORS.portal).forEach(enhancePopover);

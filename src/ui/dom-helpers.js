@@ -248,8 +248,8 @@
     }
 
     function createPrtsSwitch({ label, checked, onChange, configKey, icon = null } = {}) {
-        const item = document.createElement('div');
-        item.className = 'prts-panel-item';
+        const item = document.createElement('label');
+        item.className = 'prts-panel-item prts-panel-toggle';
 
         const labelText = document.createElement('span');
         labelText.className = 'prts-panel-item-label';
@@ -259,7 +259,7 @@
         textEl.textContent = label || '';
         labelText.appendChild(textEl);
 
-        const switchLabel = document.createElement('label');
+        const switchLabel = document.createElement('span');
         switchLabel.className = 'prts-switch';
 
         const input = document.createElement('input');

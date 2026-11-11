@@ -282,6 +282,13 @@
             '作业卡片': cards.body, '页面增强': pageEnhancements.body,
             '黑名单': blacklist.body, '脚本更新': aboutContent, '诊断': diagnostics.body
         };
+        Object.values(groupContents).forEach(target => {
+            const error = document.createElement('div');
+            error.className = 'prts-settings-error';
+            error.setAttribute('role', 'alert');
+            error.hidden = true;
+            target.appendChild(error);
+        });
         Object.entries(CONFIG_DEFINITIONS).forEach(([key, definition]) => {
             if (!definition.group) return;
             const target = groupContents[definition.group];
@@ -292,8 +299,20 @@
                 target.appendChild(groupTitle);
             }
             const onChange = value => {
+                const previous = CONFIG[key];
+                const error = target.querySelector('.prts-settings-error');
                 CONFIG[key] = value;
-                saveConfig();
+                try {
+                    saveConfig();
+                } catch {
+                    CONFIG[key] = previous;
+                    refreshAccountControls();
+                    error.textContent = `未能保存“${definition.label}”，已恢复原设置。请重试。`;
+                    error.hidden = false;
+                    error.scrollIntoView({ block: 'nearest' });
+                    return;
+                }
+                error.hidden = true;
                 refreshAccountControls();
                 syncPageScaffold();
                 document.querySelectorAll(BP_SELECTORS.portal).forEach(enhancePopover);

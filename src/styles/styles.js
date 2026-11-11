@@ -1154,6 +1154,18 @@
         line-height: 1.5;
     }
     .prts-panel-item:last-child { border-bottom: 0; }
+    .prts-panel-toggle { cursor: pointer; }
+    .prts-panel-toggle:is(:hover, :focus-within) { background: var(--prts-color-surface-hover); }
+    .prts-settings-error {
+        margin-bottom: var(--prts-space-2);
+        padding: var(--prts-space-2);
+        border-left: 3px solid var(--prts-color-danger);
+        background: var(--prts-color-surface-muted);
+        color: var(--prts-color-text);
+        font-size: 13px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
     .prts-panel-choice { align-items: flex-start; flex-direction: column; gap: var(--prts-space-2); padding: var(--prts-space-3) 0; }
     .prts-panel-segments {
         display: flex;
