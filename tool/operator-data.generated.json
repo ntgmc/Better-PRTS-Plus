@@ -1292,6 +1292,10 @@
     "name": "锡人"
   },
   {
+    "id": "char_4152_morphs",
+    "name": "莫菲丝"
+  },
+  {
     "id": "char_4155_talr",
     "name": "裁度"
   },
@@ -1546,6 +1550,14 @@
   {
     "id": "char_423_blemsh",
     "name": "瑕光"
+  },
+  {
+    "id": "char_4240_roland",
+    "name": "罗兰"
+  },
+  {
+    "id": "char_4241_renatu",
+    "name": "初旬"
   },
   {
     "id": "char_4244_tocka",

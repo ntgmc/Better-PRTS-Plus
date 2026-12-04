@@ -1,17 +1,25 @@
 {
-  "source": "https://raw.githubusercontent.com/ZOOT-Plus/zoot-plus-frontend/9350e1aac7cf49e7b662d7d078e7030cbb67d7a8/src/models/generated/operators.json",
+  "source": "https://raw.githubusercontent.com/ZOOT-Plus/zoot-plus-frontend/88df62fd2dbb4acb10eb3678a7c952d3b4593bce/src/models/generated/operators.json",
   "sourceKind": "url",
-  "generatedAtUtc": "2026-11-11T10:45:23.6421809Z",
-  "previousCount": 438,
-  "newCount": 439,
-  "delta": 1,
-  "addedCount": 1,
+  "generatedAtUtc": "2026-12-04T17:22:56.0848541Z",
+  "previousCount": 439,
+  "newCount": 442,
+  "delta": 3,
+  "addedCount": 3,
   "removedCount": 0,
   "renamedCount": 0,
   "added": [
     {
-      "id": "char_618_acrbot",
-      "name": "“暴躁铁皮”"
+      "id": "char_4152_morphs",
+      "name": "莫菲丝"
+    },
+    {
+      "id": "char_4240_roland",
+      "name": "罗兰"
+    },
+    {
+      "id": "char_4241_renatu",
+      "name": "初旬"
     }
   ],
   "removed": [],
