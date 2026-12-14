@@ -139,8 +139,23 @@
         const message = results.querySelector('.prts-filter-empty-message');
         if (summary.textContent !== summaryText) summary.textContent = summaryText;
         if (message.textContent !== messageText) message.textContent = messageText;
-        results.querySelector('.prts-filter-empty').hidden = !messageText;
-        document.getElementById('btn-filter-show-all').hidden = !showAll;
+        const empty = results.querySelector('.prts-filter-empty');
+        const reset = document.getElementById('btn-filter-show-all');
+        if (empty.hidden !== !messageText) empty.hidden = !messageText;
+        if (reset.hidden !== !showAll) reset.hidden = !showAll;
+    }
+
+    // 工具栏的操作由固定 ID 决定。直接检查按钮内容，允许原站移除节点后逐个补回。
+    function syncFilterButton(options) {
+        const { id, text, icon, disabled = false, pressed, ariaLabel, title } = options;
+        const button = document.getElementById(id);
+        if (button?._prtsClickHandler && button.disabled === disabled && button.classList.contains('prts-btn') &&
+            button.classList.contains('prts-active') === (options.active === true) &&
+            button.lastChild?.classList?.contains('bp4-button-text') && button.lastChild.textContent === text &&
+            (!icon || button.firstChild.dataset?.prtsIcon === icon) &&
+            (pressed === undefined || button.getAttribute('aria-pressed') === String(pressed)) &&
+            (!ariaLabel || button.getAttribute('aria-label') === ariaLabel) && (!title || button.title === title)) return button;
+        return createPrtsButton(options);
     }
 
     function injectFilterControls() {
@@ -161,9 +176,9 @@
             isNew = true;
             controlBar = document.createElement('div');
             controlBar.id = 'prts-filter-bar';
+            controlBar.setAttribute('role', 'group');
+            controlBar.setAttribute('aria-label', 'Better-PRTS-Plus 筛选工具栏');
         }
-        controlBar.setAttribute('role', 'group');
-        controlBar.setAttribute('aria-label', 'Better-PRTS-Plus 筛选工具栏');
 
         if (searchRow.nextElementSibling !== controlBar) {
             searchRow.parentNode.insertBefore(controlBar, searchRow.nextElementSibling);
@@ -174,7 +189,7 @@
             mainRow = document.createElement('div');
             mainRow.id = 'prts-filter-main-row';
         }
-        mainRow.className = 'prts-filter-main-row';
+        if (mainRow.className !== 'prts-filter-main-row') mainRow.className = 'prts-filter-main-row';
         if (mainRow.parentElement !== controlBar) controlBar.insertBefore(mainRow, controlBar.firstChild);
 
         let syncRow = document.getElementById('prts-filter-sync-row');
@@ -182,7 +197,7 @@
             syncRow = document.createElement('div');
             syncRow.id = 'prts-filter-sync-row';
         }
-        syncRow.className = 'prts-filter-sync-row';
+        if (syncRow.className !== 'prts-filter-sync-row') syncRow.className = 'prts-filter-sync-row';
         if (syncRow.parentElement !== controlBar) controlBar.appendChild(syncRow);
 
         // 顺序生成元素
@@ -193,7 +208,7 @@
             const existing = document.getElementById('btn-account');
             if (existing && existing.tagName !== 'BUTTON') existing.remove();
             const label = `${getAccountLabel(activeAccountId)} · ${ownedOpsSet.size} 人`;
-            accountControl = createPrtsButton({
+            accountControl = syncFilterButton({
                 id: 'btn-account', text: label, icon: 'account', disabled: getAccountIds().length === 1,
                 ariaLabel: `当前账号 ${label}${getAccountIds().length === 1 ? '，仅有一个账号' : '，点击切换账号'}`, onClick: cycleAccount
             });
@@ -209,31 +224,32 @@
                 accountSyncChip.id = 'prts-account-sync-chip';
                 accountSyncChip.className = 'prts-account-sync-chip';
             }
-            accountSyncChip.textContent = formatSklandSyncSummary(activeSklandSync, { compact: true });
-            accountSyncChip.title = formatSklandSyncSummary(activeSklandSync, { includeDetail: true });
+            const summary = formatSklandSyncSummary(activeSklandSync, { compact: true });
+            const detail = formatSklandSyncSummary(activeSklandSync, { includeDetail: true });
+            if (accountSyncChip.textContent !== summary) accountSyncChip.textContent = summary;
+            if (accountSyncChip.title !== detail) accountSyncChip.title = detail;
             if (accountSyncChip.parentElement !== syncRow) syncRow.appendChild(accountSyncChip);
         } else if (accountSyncChip) {
             accountSyncChip.remove();
         }
 
         // (2) 导入按钮
-        const btnImport = createPrtsButton({ id: 'btn-import', text: '导入干员', icon: 'importOperators', onClick: handleImport });
-        btnImport.setAttribute('aria-haspopup', 'dialog');
-
-        const btnSklandImport = createPrtsButton({ id: 'btn-skland-import', text: '森空岛导入', icon: 'skland', onClick: handleOpenSklandImport });
-
-        btnSklandImport.hidden = ownedOpsSet.size > 0;
+        const btnImport = syncFilterButton({ id: 'btn-import', text: '导入干员', icon: 'importOperators', onClick: handleImport });
+        if (btnImport.getAttribute('aria-haspopup') !== 'dialog') btnImport.setAttribute('aria-haspopup', 'dialog');
+        const btnSklandImport = syncFilterButton({ id: 'btn-skland-import', text: '森空岛导入', icon: 'skland', onClick: handleOpenSklandImport });
+        const hasRoster = ownedOpsSet.size > 0;
+        if (btnSklandImport.hidden !== hasRoster) btnSklandImport.hidden = hasRoster;
 
         // (3) 模式切换
         const displayModeText = CONFIG.displayMode === 'GRAY' ? '置灰模式' : '隐藏模式';
         const displayModeIcon = CONFIG.displayMode === 'GRAY' ? 'grayMode' : 'hideMode';
-        const btnSetting = createPrtsButton({ id: 'btn-setting', text: displayModeText, icon: displayModeIcon, pressed: CONFIG.displayMode === 'HIDE', ariaLabel: `当前为${displayModeText}，点击切换显示模式`, onClick: toggleDisplayMode });
+        const btnSetting = syncFilterButton({ id: 'btn-setting', text: displayModeText, icon: displayModeIcon, pressed: CONFIG.displayMode === 'HIDE', ariaLabel: `当前为${displayModeText}，点击切换显示模式`, onClick: toggleDisplayMode });
 
-        const btnAny = createPrtsButton({ id: 'btn-any', text: '不限', ariaLabel: '不限阵容',
-            onClick: () => toggleFilter('NONE'), pressed: CONFIG.filterMode === 'NONE' });
+        const btnAny = syncFilterButton({ id: 'btn-any', text: '不限', ariaLabel: '不限阵容',
+            onClick: () => toggleFilter('NONE'), active: CONFIG.filterMode === 'NONE', pressed: CONFIG.filterMode === 'NONE' });
 
         // (4) 完美阵容
-        const btnPerfect = createPrtsButton({
+        const btnPerfect = syncFilterButton({
             id: 'btn-perfect',
             text: '完美阵容',
             icon: 'perfectSquad',
@@ -243,7 +259,7 @@
         });
 
         // (5) 允许助战
-        const btnSupport = createPrtsButton({
+        const btnSupport = syncFilterButton({
             id: 'btn-support',
             text: '允许助战',
             icon: 'support',
@@ -251,11 +267,11 @@
             active: CONFIG.filterMode === 'SUPPORT',
             pressed: CONFIG.filterMode === 'SUPPORT'
         });
-        const btnTraining = createPrtsButton({
+        const btnTraining = syncFilterButton({
             id: 'btn-training', text: '校验练度', icon: 'trainingCheck',
+            title: '核对作业标注的练度要求；缺少数据时提示“待核验”',
             onClick: toggleTrainingCheck, active: CONFIG.trainingCheck, pressed: CONFIG.trainingCheck
         });
-        btnTraining.title = '核对作业标注的练度要求；缺少数据时提示“待核验”';
 
         [
             ['prts-filter-accounts', '账号、导入与显示模式', [accountControl, btnImport, btnSklandImport, btnSetting]],

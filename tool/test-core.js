@@ -4174,6 +4174,7 @@ function createFilterPage(displayMode) {
     createElement: tag => Object.assign(createTestElement(tag), {
       addEventListener(type, listener) { this[`on${type}`] = listener; },
       removeEventListener(type) { this[`on${type}`] = null; },
+      getAttribute(key) { return this.attributes.get(key) ?? null; },
       focus() { page.document.activeElement = this; }
     }),
     createTextNode: text => createTestElement('span', text),
@@ -4190,7 +4191,7 @@ function createFilterPage(displayMode) {
     .map(file => fs.readFileSync(path.join(repoRoot, file), 'utf8')).join('\n'), page);
   page.isFilterDisabledPage = () => false;
   page.findSearchInputGroup = () => searchGroup;
-  page.createPrtsIcon = () => createTestElement('svg');
+  page.createPrtsIcon = icon => icon ? Object.assign(createTestElement('svg'), { dataset: { prtsIcon: icon } }) : null;
   page.injectFilterControls();
   page.getCardSignature = () => 'unchanged card text';
   const addCard = operation => {
@@ -4207,6 +4208,27 @@ function createFilterPage(displayMode) {
   };
   return { page, addCard, errors, cards, frames, body };
 }
+
+test('filter sync preserves unchanged controls and repairs missing icons, labels and buttons', () => {
+  const { page } = createFilterPage('GRAY');
+  const button = id => page.document.getElementById(id);
+  const support = button('btn-support');
+  const icon = support.firstChild, label = support.lastChild, click = support.onclick;
+  page.injectFilterControls();
+  assert.strictEqual(support.firstChild, icon);
+  assert.strictEqual(support.lastChild, label);
+  assert.strictEqual(support.onclick, click);
+  icon.remove();
+  button('btn-training').lastChild.remove();
+  button('btn-any').remove();
+  page.injectFilterControls();
+  assert.strictEqual(support.firstChild.dataset.prtsIcon, 'support');
+  assert.strictEqual(button('btn-training').lastChild.textContent, '校验练度');
+  support.onclick();
+  assert.strictEqual(support.getAttribute('aria-pressed'), 'true');
+  button('btn-any').onclick();
+  assert.strictEqual(support.getAttribute('aria-pressed'), 'false');
+});
 
 test('filter controls preserve saved state and cards on failed writes, then retry successfully', () => {
   const { page, addCard, frames } = createFilterPage('GRAY');
