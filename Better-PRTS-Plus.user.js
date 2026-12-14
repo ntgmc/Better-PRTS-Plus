@@ -2748,9 +2748,20 @@ Object.entries({
         align-items: center !important; line-height: 1.5 !important; margin-bottom: 4px !important;
     }
 
-    .prts-card-gray > :is(.bp4-card, .bp6-card) { background-color: var(--prts-color-surface-muted); }
+    body .prts-card-gray > :is(.bp4-card, .bp6-card) {
+        background-color: var(--prts-gray-card-bg) !important;
+        box-shadow: none !important;
+    }
+    body .prts-card-gray > :is(.bp4-card, .bp6-card):not(:focus-visible) {
+        outline: 1px dashed var(--prts-color-text-subtle);
+        outline-offset: -1px;
+    }
     .prts-card-gray:not(:hover, :focus-within) :is(.prts-op-grid, .bp4-tag, .bp6-tag, .prts-level-badge) { filter: grayscale(1); }
-    .prts-card-gray:not(:hover, :focus-within) .prts-desc-wrapper { color: var(--prts-color-text-muted); }
+    .prts-card-gray:not(:hover, :focus-within) .prts-op-img { opacity: 0.5; }
+    .prts-card-gray:not(:hover, :focus-within) :is(h4, .prts-level-badge, .prts-desc-content, .prts-desc-content :is(div, p, span)) {
+        color: var(--prts-gray-card-text) !important;
+    }
+    .prts-card-gray .prts-status-label.prts-label-missing { background: var(--prts-color-surface-muted); }
 
     /* 5. 干员显示 (Grid, Items, Avatar, Badges) */
     .prts-op-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; margin-bottom: 8px; align-items: center; }
@@ -3027,6 +3038,8 @@ Object.entries({
         --prts-color-warning: #92400e;
         --prts-color-surface: #ffffff;
         --prts-color-surface-muted: #f8fafc;
+        --prts-gray-card-bg: #dfe3e8;
+        --prts-gray-card-text: #515b68;
         --prts-color-surface-hover: #f1f5f9;
         --prts-color-text: #111827;
         --prts-color-text-muted: #475569;
@@ -3064,6 +3077,8 @@ Object.entries({
         --prts-color-warning: #fcd34d;
         --prts-color-surface: #30404d;
         --prts-color-surface-muted: #202b33;
+        --prts-gray-card-bg: #121519;
+        --prts-gray-card-text: #a1aab5;
         --prts-color-surface-hover: rgba(138, 155, 168, 0.15);
         --prts-color-text: #f5f8fa;
         --prts-color-text-muted: #c4d0dc;
@@ -3084,6 +3099,8 @@ Object.entries({
         --prts-color-warning: #fde68a;
         --prts-color-surface: #18181c;
         --prts-color-surface-muted: #2d2d30;
+        --prts-gray-card-bg: #080809;
+        --prts-gray-card-text: #d1d5db;
         --prts-color-surface-hover: rgba(138, 155, 168, 0.18);
         --prts-color-text: #ffffff;
         --prts-color-text-muted: #e0e0e0;
