@@ -241,6 +241,11 @@ async function checkProfileSidebar(page, theme) {
   await page.waitForSelector('.prts-sidebar-hidden-layout');
   assert.equal(await page.locator('.prts-profile-compact-layout').count(), 0);
   assert.equal(await sidebar.isVisible(), false, 'ordinary pages still collapse the sidebar');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.waitForSelector(`${layoutSelector} > div:nth-child(2) ul.grid > li .bp6-card`);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.waitForSelector(`${layoutSelector} > div:first-child ul.grid > li .bp6-card`);
+  assert.equal(await sidebar.isVisible(), false, 'resizing back still collapses the sidebar');
   await page.goBack({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.prts-profile-compact-layout');
   await toggleSidebar();

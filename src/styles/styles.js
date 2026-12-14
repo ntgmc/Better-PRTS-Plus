@@ -1285,13 +1285,16 @@
     }
 
     /* 10. 侧边栏折叠布局 */
-    .prts-sidebar-hidden-layout > div:nth-child(1) {
-        width: 100% !important;
-        max-width: 100% !important;
-        margin-right: 0 !important;
-    }
-    .prts-sidebar-hidden-layout > div:nth-child(2) {
-        display: none !important;
+    /* 原站窄屏首页没有侧边栏，第二个子元素是作业列表。 */
+    @media (min-width: 768px) {
+        .prts-sidebar-hidden-layout > div:nth-child(1) {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin-right: 0 !important;
+        }
+        .prts-sidebar-hidden-layout > div:nth-child(2) {
+            display: none !important;
+        }
     }
     .prts-sidebar-hidden-layout.prts-profile-compact-layout {
         flex-direction: column !important;
