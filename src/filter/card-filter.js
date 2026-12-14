@@ -65,6 +65,19 @@
             label.appendChild(heading);
         }
 
+        label.dataset.prtsStatusState = state;
+        if (compact && !content.open) {
+            content.ontoggle = () => {
+                if (!content.open) return;
+                content.ontoggle = null;
+                appendTrainingComparisons(content, issues, expanded);
+            };
+        } else {
+            appendTrainingComparisons(content, issues, expanded);
+        }
+    }
+
+    function appendTrainingComparisons(content, issues, expanded) {
         const columns = document.createElement('div');
         columns.className = 'prts-training-columns';
         for (const title of ['项目', '当前', '作业要求']) {
@@ -117,7 +130,6 @@
             });
             (extra || content).appendChild(section);
         });
-        label.dataset.prtsStatusState = state;
     }
 
     function processOperationCard(card, scope = 'full') {

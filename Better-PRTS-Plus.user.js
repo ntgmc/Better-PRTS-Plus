@@ -2745,16 +2745,9 @@ Object.entries({
         align-items: center !important; line-height: 1.5 !important; margin-bottom: 4px !important;
     }
 
-    .prts-label-missing { color: #dc2626 !important; }
-    body.dark .prts-label-missing { color: #ef4444 !important; }
-    .prts-label-support { color: #d97706 !important; }
-    body.dark .prts-label-support { color: #f59e0b !important; }
-    body.high-contrast-theme .prts-label-missing { color: #ef4444 !important; }
-    body.high-contrast-theme .prts-label-support { color: #f59e0b !important; }
-
-
-    .prts-card-gray .bp4-card, .prts-card-gray .bp6-card { opacity: 0.4 !important; filter: grayscale(1) !important; transition: opacity 0.2s ease, filter 0.2s ease !important; }
-    .prts-card-gray:hover .bp4-card, .prts-card-gray:hover .bp6-card { opacity: 0.9 !important; filter: grayscale(0) !important; }
+    .prts-card-gray > :is(.bp4-card, .bp6-card) { background-color: var(--prts-color-surface-muted); }
+    .prts-card-gray:not(:hover, :focus-within) :is(.prts-op-grid, .bp4-tag, .bp6-tag, .prts-level-badge) { filter: grayscale(1); }
+    .prts-card-gray:not(:hover, :focus-within) .prts-desc-wrapper { color: var(--prts-color-text-muted); }
 
     /* 5. 干员显示 (Grid, Items, Avatar, Badges) */
     .prts-op-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; margin-bottom: 8px; align-items: center; }
@@ -3024,9 +3017,9 @@ Object.entries({
         --prts-color-primary-hover: #1d4ed8;
         --prts-color-primary-soft: #eff6ff;
         --prts-color-accent: #d97706;
-        --prts-color-danger: #dc2626;
+        --prts-color-danger: #b91c1c;
         --prts-color-success: #047857;
-        --prts-color-warning: #b45309;
+        --prts-color-warning: #92400e;
         --prts-color-surface: #ffffff;
         --prts-color-surface-muted: #f8fafc;
         --prts-color-surface-hover: #f1f5f9;
@@ -3061,7 +3054,7 @@ Object.entries({
         --prts-color-primary-hover: #93c5fd;
         --prts-color-primary-soft: rgba(96, 165, 250, 0.16);
         --prts-color-accent: #f59e0b;
-        --prts-color-danger: #f87171;
+        --prts-color-danger: #fca5a5;
         --prts-color-success: #86efac;
         --prts-color-warning: #fcd34d;
         --prts-color-surface: #30404d;
@@ -3336,7 +3329,7 @@ Object.entries({
     .prts-label-support {
         border-color: rgba(217, 119, 6, 0.32);
         background: rgba(217, 119, 6, 0.1);
-        color: var(--prts-color-accent) !important;
+        color: var(--prts-color-warning) !important;
     }
     /* Hallmark · component: training status · theme: existing PRTS tokens
      * states: low, unknown, collapsed, expanded, focus; contrast: pass
@@ -7388,6 +7381,19 @@ ${formatSklandImportSummary(summary)}`, 'success');
             label.appendChild(heading);
         }
 
+        label.dataset.prtsStatusState = state;
+        if (compact && !content.open) {
+            content.ontoggle = () => {
+                if (!content.open) return;
+                content.ontoggle = null;
+                appendTrainingComparisons(content, issues, expanded);
+            };
+        } else {
+            appendTrainingComparisons(content, issues, expanded);
+        }
+    }
+
+    function appendTrainingComparisons(content, issues, expanded) {
         const columns = document.createElement('div');
         columns.className = 'prts-training-columns';
         for (const title of ['项目', '当前', '作业要求']) {
@@ -7440,7 +7446,6 @@ ${formatSklandImportSummary(summary)}`, 'success');
             });
             (extra || content).appendChild(section);
         });
-        label.dataset.prtsStatusState = state;
     }
 
     function processOperationCard(card, scope = 'full') {

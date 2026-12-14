@@ -3174,9 +3174,12 @@ test('compact training prompts expand full comparisons and update when the style
     assert.strictEqual(details.open, false);
     assert.strictEqual(details.children[0].tagName, 'SUMMARY');
     assert.strictEqual(label.classList.contains('prts-training-compact'), true);
+    assert.strictEqual(details.children.length, 1, 'collapsed prompts defer comparison rows');
+    details.open = true;
+    details.ontoggle();
+    assert.strictEqual(details.ontoggle, null);
     assert(label.textContent.includes('阿米娅'));
     assert(label.textContent.includes('桃金娘'));
-    details.open = true;
     details.querySelector('.prts-training-more').open = true;
     render();
     assert.strictEqual(label.querySelector('.prts-training-details'), details);
