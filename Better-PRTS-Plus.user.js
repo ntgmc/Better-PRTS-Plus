@@ -2750,11 +2750,7 @@ Object.entries({
 
     body .prts-card-gray > :is(.bp4-card, .bp6-card) {
         background-color: var(--prts-gray-card-bg) !important;
-        box-shadow: none !important;
-    }
-    body .prts-card-gray > :is(.bp4-card, .bp6-card):not(:focus-visible) {
-        outline: 1px dashed var(--prts-color-text-subtle);
-        outline-offset: -1px;
+        box-shadow: inset 0 0 0 1px var(--prts-color-border) !important;
     }
     .prts-card-gray:not(:hover, :focus-within) :is(.prts-op-grid, .bp4-tag, .bp6-tag, .prts-level-badge) { filter: grayscale(1); }
     .prts-card-gray:not(:hover, :focus-within) .prts-op-img { opacity: 0.5; }
@@ -3077,8 +3073,8 @@ Object.entries({
         --prts-color-warning: #fcd34d;
         --prts-color-surface: #30404d;
         --prts-color-surface-muted: #202b33;
-        --prts-gray-card-bg: #121519;
-        --prts-gray-card-text: #a1aab5;
+        --prts-gray-card-bg: #343a42;
+        --prts-gray-card-text: #c0c8d2;
         --prts-color-surface-hover: rgba(138, 155, 168, 0.15);
         --prts-color-text: #f5f8fa;
         --prts-color-text-muted: #c4d0dc;
@@ -3099,7 +3095,7 @@ Object.entries({
         --prts-color-warning: #fde68a;
         --prts-color-surface: #18181c;
         --prts-color-surface-muted: #2d2d30;
-        --prts-gray-card-bg: #080809;
+        --prts-gray-card-bg: #363639;
         --prts-gray-card-text: #d1d5db;
         --prts-color-surface-hover: rgba(138, 155, 168, 0.18);
         --prts-color-text: #ffffff;
@@ -3515,6 +3511,9 @@ Object.entries({
         border-radius: var(--prts-radius-sm);
     }
     .prts-followed-card { border-inline-start: 3px solid var(--prts-color-primary); }
+    .prts-card-gray > .prts-followed-card {
+        border-inline-start-color: color-mix(in srgb, var(--prts-color-primary) 75%, var(--prts-gray-card-bg));
+    }
     .prts-followed-badge {
         display: inline-block; margin-inline-start: 6px; padding: 1px 6px;
         border-radius: var(--prts-radius-sm); background: var(--prts-color-primary-soft);
