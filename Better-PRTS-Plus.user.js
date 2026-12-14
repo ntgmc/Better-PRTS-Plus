@@ -2211,6 +2211,7 @@ Object.entries({
     }
 
     function syncFollowedAuthorBadge(card, cardInner, operation) {
+        if (!followedAuthorIds.size && !cardInner.classList.contains('prts-followed-card')) return;
         const author = cardInner.querySelector('.bp4-icon-user, .bp6-icon-user')?.parentElement
             ?.querySelector('a[href^="/profile/"]');
         const authorId = operation?.uploaderId ?? author?.getAttribute('href')?.match(/^\/profile\/(\d+)\/?$/)?.[1];
@@ -2268,11 +2269,13 @@ Object.entries({
     }
 
     function syncBlockedAuthorCard(cardInner, operation) {
-        const author = cardInner.querySelector('.bp4-icon-user, .bp6-icon-user')?.parentElement
-            ?.querySelector('a[href^="/profile/"]');
-        const id = operation?.uploaderId ?? author?.getAttribute('href')?.match(/^\/profile\/([1-9]\d*)\/?$/)?.[1];
-        const hidden = isBlockedAuthorHidden(id);
         const container = cardInner.parentElement?.tagName === 'LI' ? cardInner.parentElement : cardInner;
+        let hidden = false;
+        if (CONFIG.blockUsers && CONFIG.blockedUsers.length) {
+            const id = operation?.uploaderId ?? cardInner.querySelector('.bp4-icon-user, .bp6-icon-user')?.parentElement
+                ?.querySelector('a[href^="/profile/"]')?.getAttribute('href')?.match(/^\/profile\/([1-9]\d*)\/?$/)?.[1];
+            hidden = isBlockedAuthorHidden(id);
+        }
         container.classList.toggle('prts-blocked-content', hidden);
         return hidden;
     }

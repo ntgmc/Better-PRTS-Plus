@@ -37,11 +37,13 @@
     }
 
     function syncBlockedAuthorCard(cardInner, operation) {
-        const author = cardInner.querySelector('.bp4-icon-user, .bp6-icon-user')?.parentElement
-            ?.querySelector('a[href^="/profile/"]');
-        const id = operation?.uploaderId ?? author?.getAttribute('href')?.match(/^\/profile\/([1-9]\d*)\/?$/)?.[1];
-        const hidden = isBlockedAuthorHidden(id);
         const container = cardInner.parentElement?.tagName === 'LI' ? cardInner.parentElement : cardInner;
+        let hidden = false;
+        if (CONFIG.blockUsers && CONFIG.blockedUsers.length) {
+            const id = operation?.uploaderId ?? cardInner.querySelector('.bp4-icon-user, .bp6-icon-user')?.parentElement
+                ?.querySelector('a[href^="/profile/"]')?.getAttribute('href')?.match(/^\/profile\/([1-9]\d*)\/?$/)?.[1];
+            hidden = isBlockedAuthorHidden(id);
+        }
         container.classList.toggle('prts-blocked-content', hidden);
         return hidden;
     }

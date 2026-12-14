@@ -77,6 +77,7 @@
     }
 
     function syncFollowedAuthorBadge(card, cardInner, operation) {
+        if (!followedAuthorIds.size && !cardInner.classList.contains('prts-followed-card')) return;
         const author = cardInner.querySelector('.bp4-icon-user, .bp6-icon-user')?.parentElement
             ?.querySelector('a[href^="/profile/"]');
         const authorId = operation?.uploaderId ?? author?.getAttribute('href')?.match(/^\/profile\/(\d+)\/?$/)?.[1];

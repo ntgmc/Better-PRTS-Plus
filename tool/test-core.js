@@ -4281,6 +4281,28 @@ test('filter controls preserve saved state and cards on failed writes, then retr
   assert.strictEqual(toasts.at(-1)[0], '请先导入干员数据');
 });
 
+test('empty author lists skip author lookups and clear previous markers on reused cards', () => {
+  const { page, addCard } = createFilterPage('GRAY');
+  const { card, inner } = addCard({ opers: [{ name: 'W' }] });
+  const query = inner.querySelector.bind(inner);
+  inner.querySelector = selector => {
+    assert(!selector.includes('icon-user'));
+    return query(selector);
+  };
+  page.syncFollowedAuthorBadge(card, inner);
+  card.classList.add('prts-blocked-content');
+  assert.strictEqual(page.syncBlockedAuthorCard(inner), false);
+  assert(!card.classList.contains('prts-blocked-content'));
+  inner.querySelector = query;
+  inner.classList.add('prts-followed-card');
+  const badge = createTestElement('span');
+  badge.className = 'prts-followed-badge';
+  inner.appendChild(badge);
+  page.syncFollowedAuthorBadge(card, inner);
+  assert(!inner.classList.contains('prts-followed-card'));
+  assert.strictEqual(badge.parentElement, null);
+});
+
 test('switching filters skips decoration and display changes reuse the last match until content changes', () => {
   const { page, addCard, frames } = createFilterPage('HIDE');
   const { card, inner } = addCard({ opers: [{ name: 'W' }] });
