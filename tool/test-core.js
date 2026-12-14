@@ -3062,6 +3062,21 @@ test('training check combines support vacancies and group alternatives', () => {
   assert.strictEqual(result.missingOps[0], '[先锋]');
 });
 
+test('parsed frontend and raw requirements agree for individual and grouped operators', () => {
+  const owned = new Set(['阿米娅']);
+  const training = { 阿米娅: { mainSkill: 7, skill1: 0, modX: 1 } };
+  for (const requirements of [{ skillLevel: 10 }, { skill_level: 10 },
+    { module: 1, moduleLevel: 3 }, { module: 1, module_level: 3 }]) {
+    const opers = [{ name: '阿米娅', skill: 1, requirements }];
+    for (const parsedContent of [{ opers }, { groups: [{ name: '术师', opers }] }]) {
+      const op = { parsedContent };
+      assert.strictEqual(checkOperationAvailability(op, owned, 'PERFECT', training, true).isAvailable, false);
+      assert.strictEqual(checkOperationAvailability(op, owned, 'SUPPORT', training, true).missingCount, 1);
+      assert.strictEqual(checkOperationAvailability(op, owned, 'PERFECT', {}, true).unknownTraining.length, 1);
+    }
+  }
+});
+
 test('training comparisons carry field values and preserve unknown data alongside deficits', () => {
   const op = { name: '阿米娅', skill: 2, requirements: {
     elite: 2, level: 60, skill_level: 10, module: 1, module_level: 2, potential: 2
@@ -4431,6 +4446,13 @@ test('filter statistics distinguish uncertain training and standalone training f
   assert.strictEqual(stats.availableCards, 0);
   assert.strictEqual(stats.pendingCards, 1);
   assert.strictEqual(stats.unavailableCards, 1);
+  assert.strictEqual(cards[0].style.display, 'none');
+  assert.notStrictEqual(cards[1].style.display, 'none');
+  page.__testExports.CONFIG.displayMode = 'GRAY';
+  page.requestFilterUpdate();
+  page.applyFilterLogic();
+  assert(cards[0].classList.contains('prts-card-gray'));
+  assert(!cards[1].classList.contains('prts-card-gray'));
 });
 
 test('statistics refresh dirty cards and exclude removed cards without reprocessing unchanged cards', () => {

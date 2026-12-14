@@ -4969,31 +4969,33 @@ Object.entries({
                 addIssue('精英化', eliteText(training.elite) || '未精英化', eliteText(requirements.elite));
             }
         }
-        if (Number.isInteger(requirements.skill_level) && requirements.skill_level > 0) {
+        // 前端 parsedContent 使用驼峰字段，原始作业 JSON 使用下划线。
+        const skillLevel = requirements.skillLevel ?? requirements.skill_level;
+        if (Number.isInteger(skillLevel) && skillLevel > 0) {
             const skill = Number(op.skill);
             const mastery = skill >= 1 && skill <= 3 ? training?.[`skill${skill}`] : undefined;
             const actual = Number.isInteger(training?.mainSkill)
-                ? training.mainSkill === 7 && requirements.skill_level > 7
+                ? training.mainSkill === 7 && skillLevel > 7
                     ? Number.isInteger(mastery) ? 7 + mastery : undefined
                     : training.mainSkill
                 : undefined;
             const skillText = level => ({ 8: '专一', 9: '专二', 10: '专三' }[level] || `${level}级`);
             const skillLabel = Number.isInteger(skill) && skill >= 1 && skill <= 3 ? `${skill}技能` : '技能';
-            if (requirements.skill_level > 7 && (!Number.isInteger(skill) || skill < 1 || skill > 3)) {
+            if (skillLevel > 7 && (!Number.isInteger(skill) || skill < 1 || skill > 3)) {
                 unknown.push('技能编号');
-                addIssue('技能编号未标注', '未知', skillText(requirements.skill_level), 'unknown');
+                addIssue('技能编号未标注', '未知', skillText(skillLevel), 'unknown');
             } else if (!Number.isInteger(actual)) {
                 unknown.push('技能');
-                addIssue(skillLabel, '未知', skillText(requirements.skill_level), 'unknown');
-            } else if (actual < requirements.skill_level) {
-                details.push(`${skillLabel}当前${skillText(actual)}，要求${skillText(requirements.skill_level)}`);
-                addIssue(skillLabel, skillText(actual), skillText(requirements.skill_level));
+                addIssue(skillLabel, '未知', skillText(skillLevel), 'unknown');
+            } else if (actual < skillLevel) {
+                details.push(`${skillLabel}当前${skillText(actual)}，要求${skillText(skillLevel)}`);
+                addIssue(skillLabel, skillText(actual), skillText(skillLevel));
             }
         }
         const moduleType = { 1: 'X', 2: 'Y', 3: 'D', 4: 'A', 5: 'B' }[requirements.module];
         if (moduleType) {
-            const moduleLevel = requirements.module_level > 0 ? requirements.module_level : 1;
-            check(`模组${moduleType}`, moduleLevel, training?.[`mod${moduleType}`]);
+            const moduleLevel = requirements.moduleLevel ?? requirements.module_level;
+            check(`模组${moduleType}`, moduleLevel > 0 ? moduleLevel : 1, training?.[`mod${moduleType}`]);
         }
         check('潜能', requirements.potential, training?.potential);
         if (details.length) return { status: 'low', detail: details.join('、'), issues };
@@ -5053,13 +5055,7 @@ Object.entries({
         }
 
         const missingCount = missingDetails.length;
-        let isAvailable = true;
-
-        if (filterMode === 'PERFECT' && missingCount > 0) {
-            isAvailable = false;
-        } else if (filterMode === 'SUPPORT' && missingCount > 1) {
-            isAvailable = false;
-        }
+        const isAvailable = missingCount <= (filterMode === 'SUPPORT' ? 1 : 0);
 
         return { isAvailable, missingCount, missingOps: missingDetails, lowTraining, unknownTraining, trainingIssues, hasRequirements };
     }
@@ -7511,7 +7507,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
         const { isAvailable, missingCount, missingOps, lowTraining, unknownTraining, trainingIssues, hasRequirements } =
             checkOperationAvailability(operation, ownedOpsSet, CONFIG.filterMode, accountsTraining[activeAccountId], CONFIG.trainingCheck);
 
-        if (!isAvailable || (CONFIG.trainingCheck && CONFIG.filterMode === 'NONE' && missingCount > 0)) {
+        if (!isAvailable) {
             diagnostics.filterStatus = 'unavailable';
         } else if (diagnostics.noDataCards || (CONFIG.trainingCheck && (unknownTraining.length || !hasRequirements))) {
             diagnostics.filterStatus = 'pending';
@@ -7555,15 +7551,14 @@ ${formatSklandImportSummary(summary)}`, 'success');
             const name = missingOps[0];
             iconText = 'support';
             labelText = `需助战：${name}`;
-        } else if (missingCount > 0 && CONFIG.filterMode !== 'NONE') {
+        } else if (missingCount > 0) {
             newClass += ' prts-label-missing';
             const listStr = missingOps.slice(0, 3).join('、') + (missingCount > 3 ? '…' : '');
             iconText = lowTraining.length ? 'lowTraining' : 'missingOperators';
-            labelText = `${lowTraining.length ? '未达要求' : '缺'} ${missingCount} 人${missingCount > 0 ? '：' + listStr : ''}`;
+            labelText = `${lowTraining.length ? '未达要求' : '缺'} ${missingCount} 人：${listStr}`;
         }
         if (CONFIG.trainingCheck) {
-            if (!labelText && lowTraining.length) labelText = `练度不足 · ${lowTraining.length} 个位置`;
-            else if (!labelText && unknownTraining.length) labelText = `练度待核验 · ${unknownTraining.length} 人`;
+            if (!labelText && unknownTraining.length) labelText = `练度待核验 · ${unknownTraining.length} 人`;
             if (!hasRequirements) labelText += `${labelText ? ' · ' : ''}未标注练度`;
         }
         if (!iconText) {

@@ -189,7 +189,7 @@
         const { isAvailable, missingCount, missingOps, lowTraining, unknownTraining, trainingIssues, hasRequirements } =
             checkOperationAvailability(operation, ownedOpsSet, CONFIG.filterMode, accountsTraining[activeAccountId], CONFIG.trainingCheck);
 
-        if (!isAvailable || (CONFIG.trainingCheck && CONFIG.filterMode === 'NONE' && missingCount > 0)) {
+        if (!isAvailable) {
             diagnostics.filterStatus = 'unavailable';
         } else if (diagnostics.noDataCards || (CONFIG.trainingCheck && (unknownTraining.length || !hasRequirements))) {
             diagnostics.filterStatus = 'pending';
@@ -233,15 +233,14 @@
             const name = missingOps[0];
             iconText = 'support';
             labelText = `需助战：${name}`;
-        } else if (missingCount > 0 && CONFIG.filterMode !== 'NONE') {
+        } else if (missingCount > 0) {
             newClass += ' prts-label-missing';
             const listStr = missingOps.slice(0, 3).join('、') + (missingCount > 3 ? '…' : '');
             iconText = lowTraining.length ? 'lowTraining' : 'missingOperators';
-            labelText = `${lowTraining.length ? '未达要求' : '缺'} ${missingCount} 人${missingCount > 0 ? '：' + listStr : ''}`;
+            labelText = `${lowTraining.length ? '未达要求' : '缺'} ${missingCount} 人：${listStr}`;
         }
         if (CONFIG.trainingCheck) {
-            if (!labelText && lowTraining.length) labelText = `练度不足 · ${lowTraining.length} 个位置`;
-            else if (!labelText && unknownTraining.length) labelText = `练度待核验 · ${unknownTraining.length} 人`;
+            if (!labelText && unknownTraining.length) labelText = `练度待核验 · ${unknownTraining.length} 人`;
             if (!hasRequirements) labelText += `${labelText ? ' · ' : ''}未标注练度`;
         }
         if (!iconText) {
