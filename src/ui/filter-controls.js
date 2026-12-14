@@ -50,21 +50,11 @@
     }
 
     function updateFilterButtonStyles() {
-        const perfectBtn = document.getElementById('btn-perfect');
-        const supportBtn = document.getElementById('btn-support');
-        const trainingBtn = document.getElementById('btn-training');
-        if (!perfectBtn || !supportBtn) return;
-
-        perfectBtn.classList.remove('prts-active');
-        supportBtn.classList.remove('prts-active');
-        perfectBtn.setAttribute('aria-pressed', CONFIG.filterMode === 'PERFECT' ? 'true' : 'false');
-        supportBtn.setAttribute('aria-pressed', CONFIG.filterMode === 'SUPPORT' ? 'true' : 'false');
-
-        if (CONFIG.filterMode === 'PERFECT') perfectBtn.classList.add('prts-active');
-        else if (CONFIG.filterMode === 'SUPPORT') supportBtn.classList.add('prts-active');
-        if (trainingBtn) {
-            trainingBtn.classList.toggle('prts-active', CONFIG.trainingCheck);
-            trainingBtn.setAttribute('aria-pressed', String(CONFIG.trainingCheck));
+        for (const [id, active] of [['btn-any', CONFIG.filterMode === 'NONE'], ['btn-perfect', CONFIG.filterMode === 'PERFECT'],
+            ['btn-support', CONFIG.filterMode === 'SUPPORT'], ['btn-training', CONFIG.trainingCheck]]) {
+            const button = document.getElementById(id);
+            button?.classList.toggle('prts-active', active);
+            button?.setAttribute('aria-pressed', String(active));
         }
     }
 
@@ -119,13 +109,15 @@
             const filtering = ownedOpsSet.size > 0 && (CONFIG.filterMode !== 'NONE' || CONFIG.trainingCheck);
             summaryText = `${scope} ${stats.totalCards} 份作业`;
             if (filtering) {
-                summaryText += `，可用 ${stats.availableCards} 份，需助战 ${stats.supportCards} 份，待核验 ${stats.pendingCards} 份，不符合 ${stats.unavailableCards} 份`;
+                summaryText = [`${scope} ${stats.totalCards}`, `可用 ${stats.availableCards}`,
+                    stats.supportCards && `需助战 ${stats.supportCards}`, stats.pendingCards && `待核验 ${stats.pendingCards}`,
+                    stats.unavailableCards && `不符合 ${stats.unavailableCards}`].filter(Boolean).join(' · ');
             } else if (stats.totalCards) {
                 summaryText += ownedOpsSet.size ? '，未开启筛选' : '，请先导入干员数据后筛选';
             }
             if (stats.hiddenBlockedCards) summaryText += `，已隐藏黑名单用户作业 ${stats.hiddenBlockedCards} 份`;
             if (stats.hiddenVideoCards) summaryText += `，已隐藏视频作业 ${stats.hiddenVideoCards} 份`;
-            summaryText += '。';
+            if (!filtering) summaryText += '。';
 
             if (!stats.totalCards) {
                 messageText = list ? '本作业集暂无作业。' : '当前页面暂无作业。正在加载时请稍候，也可调整搜索条件或翻页。';
@@ -138,9 +130,7 @@
                     messageText = `${scope}暂未找到已确认可用的作业，已保留 ${stats.pendingCards} 份待核验作业。请查看卡片提示或补充干员数据。`;
                 } else {
                     showAll = CONFIG.displayMode === 'HIDE' && !stats.visibleCards;
-                    messageText = showAll
-                        ? `${scope}没有符合当前筛选条件的作业，已隐藏 ${stats.unavailableCards} 份。可切换为置灰模式查看原因，或调整筛选条件、切换账号${list ? '' : '、查看其他页'}。`
-                        : `${scope}没有符合当前筛选条件的作业。请调整筛选条件、切换账号${list ? '' : '，或查看其他页'}。`;
+                    if (showAll) messageText = `${scope}没有符合当前筛选条件的作业，已隐藏 ${stats.unavailableCards} 份。可切换为置灰模式查看原因。`;
                 }
             }
         }
@@ -172,7 +162,7 @@
             controlBar = document.createElement('div');
             controlBar.id = 'prts-filter-bar';
         }
-        controlBar.setAttribute('role', 'toolbar');
+        controlBar.setAttribute('role', 'group');
         controlBar.setAttribute('aria-label', 'Better-PRTS-Plus 筛选工具栏');
 
         if (searchRow.nextElementSibling !== controlBar) {
@@ -202,7 +192,7 @@
         if (getAccountIds().length < 3) {
             const existing = document.getElementById('btn-account');
             if (existing && existing.tagName !== 'BUTTON') existing.remove();
-            const label = getAccountLabel(activeAccountId);
+            const label = `${getAccountLabel(activeAccountId)} · ${ownedOpsSet.size} 人`;
             accountControl = createPrtsButton({
                 id: 'btn-account', text: label, icon: 'account', disabled: getAccountIds().length === 1,
                 ariaLabel: `当前账号 ${label}${getAccountIds().length === 1 ? '，仅有一个账号' : '，点击切换账号'}`, onClick: cycleAccount
@@ -227,15 +217,20 @@
         }
 
         // (2) 导入按钮
-        const importText = ownedOpsSet.size > 0 ? `导入干员 (${ownedOpsSet.size})` : '导入干员';
-        const btnImport = createPrtsButton({ id: 'btn-import', text: importText, icon: 'importOperators', ariaLabel: importText, onClick: handleImport });
+        const btnImport = createPrtsButton({ id: 'btn-import', text: '导入干员', icon: 'importOperators', onClick: handleImport });
+        btnImport.setAttribute('aria-haspopup', 'dialog');
 
         const btnSklandImport = createPrtsButton({ id: 'btn-skland-import', text: '森空岛导入', icon: 'skland', onClick: handleOpenSklandImport });
+
+        btnSklandImport.hidden = ownedOpsSet.size > 0;
 
         // (3) 模式切换
         const displayModeText = CONFIG.displayMode === 'GRAY' ? '置灰模式' : '隐藏模式';
         const displayModeIcon = CONFIG.displayMode === 'GRAY' ? 'grayMode' : 'hideMode';
         const btnSetting = createPrtsButton({ id: 'btn-setting', text: displayModeText, icon: displayModeIcon, pressed: CONFIG.displayMode === 'HIDE', ariaLabel: `当前为${displayModeText}，点击切换显示模式`, onClick: toggleDisplayMode });
+
+        const btnAny = createPrtsButton({ id: 'btn-any', text: '不限', ariaLabel: '不限阵容',
+            onClick: () => toggleFilter('NONE'), pressed: CONFIG.filterMode === 'NONE' });
 
         // (4) 完美阵容
         const btnPerfect = createPrtsButton({
@@ -263,8 +258,8 @@
         btnTraining.title = '核对作业标注的练度要求；缺少数据时提示“待核验”';
 
         [
-            ['prts-filter-accounts', '账号与数据', [accountControl, btnImport, btnSklandImport]],
-            ['prts-filter-options', '筛选条件与显示模式', [btnPerfect, btnSupport, btnTraining, btnSetting]]
+            ['prts-filter-accounts', '账号、导入与显示模式', [accountControl, btnImport, btnSklandImport, btnSetting]],
+            ['prts-filter-options', '阵容与练度筛选', [btnAny, btnPerfect, btnSupport, btnTraining]]
         ].forEach(([id, label, controls], index) => {
             let group = document.getElementById(id);
             if (!group) {

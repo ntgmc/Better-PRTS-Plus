@@ -87,6 +87,8 @@ async function main() {
 
       console.log(`${theme}: import and settings height limits`);
       await page.locator('#btn-import').click();
+      await page.locator('#prts-import-dialog').getByText('森空岛导入', { exact: true }).waitFor();
+      await page.locator('#prts-import-dialog').getByText('选择文件', { exact: true }).waitFor();
       await page.waitForSelector('#prts-import-dialog');
       for (const selector of ['#prts-import-dialog', '.prts-import-textarea', '.prts-import-action', '.prts-import-action.primary']) await checkVisuals(page, theme, selector);
       await capturePanels(page, theme, 'import', '#prts-import-dialog');

@@ -31,11 +31,11 @@
         white-space: normal;
     }
     @media (max-width: 47.999rem) {
-        body.prts-site-redesign :is(.bp4-card, .bp6-card):has([role="tablist"]) > h4 { flex-wrap: wrap; gap: var(--prts-space-1); }
+        body.prts-site-redesign :is(.bp4-card, .bp6-card):has(> #prts-filter-bar) { padding: 12px; }
+        body.prts-site-redesign :is(.bp4-card, .bp6-card):has([role="tablist"]) > h4 { flex-wrap: wrap; gap: var(--prts-space-1); margin-bottom: 8px; }
+        body.prts-site-redesign #prts-filter-bar { margin-top: 8px; gap: 4px; }
+        body.prts-site-redesign #prts-filter-bar + .flex.flex-wrap { gap: 4px 0; }
         body.prts-site-redesign :is(.bp4-card, .bp6-card):has([role="tablist"]) > h4 > :is(.bp4-tabs, .bp6-tabs) { padding-left: 0; }
         body.prts-site-redesign :is(.bp4-card, .bp6-card):has([role="tablist"]) > h4 > button { margin-right: 0; }
-        body.prts-site-redesign #prts-filter-accounts { display: flex; flex-wrap: wrap; }
-        body.prts-site-redesign #prts-filter-accounts > #btn-account { flex-basis: 100%; width: 100%; }
-        body.prts-site-redesign #prts-filter-accounts > .prts-btn { flex: 1 0 auto; }
     }
     `;

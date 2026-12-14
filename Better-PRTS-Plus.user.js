@@ -2649,12 +2649,12 @@ Object.entries({
         white-space: normal;
     }
     @media (max-width: 47.999rem) {
-        body.prts-site-redesign :is(.bp4-card, .bp6-card):has([role="tablist"]) > h4 { flex-wrap: wrap; gap: var(--prts-space-1); }
+        body.prts-site-redesign :is(.bp4-card, .bp6-card):has(> #prts-filter-bar) { padding: 12px; }
+        body.prts-site-redesign :is(.bp4-card, .bp6-card):has([role="tablist"]) > h4 { flex-wrap: wrap; gap: var(--prts-space-1); margin-bottom: 8px; }
+        body.prts-site-redesign #prts-filter-bar { margin-top: 8px; gap: 4px; }
+        body.prts-site-redesign #prts-filter-bar + .flex.flex-wrap { gap: 4px 0; }
         body.prts-site-redesign :is(.bp4-card, .bp6-card):has([role="tablist"]) > h4 > :is(.bp4-tabs, .bp6-tabs) { padding-left: 0; }
         body.prts-site-redesign :is(.bp4-card, .bp6-card):has([role="tablist"]) > h4 > button { margin-right: 0; }
-        body.prts-site-redesign #prts-filter-accounts { display: flex; flex-wrap: wrap; }
-        body.prts-site-redesign #prts-filter-accounts > #btn-account { flex-basis: 100%; width: 100%; }
-        body.prts-site-redesign #prts-filter-accounts > .prts-btn { flex: 1 0 auto; }
     }
     `;
     // [样式] CSS 样式定义
@@ -2898,6 +2898,8 @@ Object.entries({
     .prts-import-textarea:focus { border-color: #2563eb; outline: 2px solid rgba(37, 99, 235, 0.2); outline-offset: 1px; }
     .prts-import-help { margin: 6px 0 0; color: #64748b; font-size: 12px; line-height: 1.5; }
     .prts-import-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .prts-import-sources { display: flex; gap: 8px; margin-bottom: 16px; }
+    .prts-import-sources .prts-import-action { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; padding: 4px; }
     .prts-import-action { min-height: 44px; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff; color: #334155; cursor: pointer; padding: 0 14px; font-size: 13px; font-weight: 700; }
     .prts-import-action:hover, .prts-import-action:focus-visible { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; outline: none; }
     .prts-import-action.primary { border-color: #2563eb; background: #2563eb; color: #ffffff; }
@@ -3105,10 +3107,18 @@ Object.entries({
         font-family: var(--prts-font-sans);
     }
     #prts-filter-bar * { box-sizing: border-box; }
-    .prts-filter-main-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--prts-space-2); min-width: 0; }
-    .prts-filter-group { display: contents; }
-    #prts-filter-accounts > #btn-account { width: 160px; min-width: 0; justify-content: flex-start !important; text-align: left; }
-    #prts-filter-bar .prts-btn { flex: 0 0 auto; gap: var(--prts-space-2) !important; min-width: 0; min-height: 44px !important; padding: var(--prts-space-2) var(--prts-space-3) !important; color: var(--prts-color-text) !important; font-size: 14px !important; line-height: 20px !important; white-space: nowrap; }
+    .prts-filter-main-row, .prts-filter-group { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+    .prts-filter-main-row { justify-content: space-between; }
+    #prts-filter-accounts > #btn-account { width: 160px; min-width: 0; justify-content: flex-start !important; text-align: left; text-overflow: ellipsis; }
+    #prts-filter-bar .prts-btn { flex: 0 0 auto; gap: 5px !important; min-width: 0; min-height: 44px !important; padding: 6px 9px !important; color: var(--prts-color-text) !important; font-size: 14px !important; line-height: 20px !important; white-space: nowrap; }
+    #prts-filter-bar .prts-btn[hidden] { display: none !important; }
+    #prts-filter-options { gap: 0; }
+    #prts-filter-options .prts-btn:not(#btn-training) { border: 1px solid var(--prts-color-border) !important; border-radius: 0 !important; }
+    #prts-filter-options #btn-any.prts-btn { border-radius: 5px 0 0 5px !important; }
+    #prts-filter-options #btn-support.prts-btn { border-radius: 0 5px 5px 0 !important; }
+    #prts-filter-options :is(#btn-perfect, #btn-support) { margin-left: -1px; }
+    #prts-filter-options #btn-training { margin-left: 8px; }
+    #prts-filter-options .prts-btn:focus-visible { z-index: 1; }
     @media (hover: hover) and (pointer: fine) {
         #prts-filter-bar .prts-btn { min-height: 38px !important; height: 38px; }
         #prts-filter-bar .prts-account-select { min-height: 32px !important; height: 32px; }
@@ -3121,7 +3131,12 @@ Object.entries({
         color: var(--prts-color-primary-hover) !important;
     }
     #prts-filter-bar #btn-account:disabled { opacity: 1 !important; cursor: default !important; }
-    #prts-filter-options > #btn-setting { margin-left: var(--prts-space-1); }
+    #prts-filter-options .prts-btn:not(#btn-training)[aria-pressed='true'] {
+        border-color: var(--prts-color-primary-hover) !important;
+        background: var(--prts-color-primary-hover) !important;
+        color: var(--prts-color-surface) !important;
+        z-index: 1;
+    }
     .prts-filter-sync-row { display: flex; min-width: 0; }
     .prts-filter-sync-row:empty { display: none; }
     #prts-filter-bar .prts-account-sync-chip {
@@ -3129,15 +3144,18 @@ Object.entries({
         background: transparent; color: var(--prts-color-text-muted); font-weight: 400; line-height: 1.6;
         white-space: normal; overflow-wrap: anywhere;
     }
-    @container prts-filter (max-width: 360px) {
-        .prts-filter-main-row { display: grid; }
-        #prts-filter-accounts, #prts-filter-options { display: grid; align-items: center; gap: var(--prts-space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        #prts-filter-accounts > #btn-account { grid-column: 1 / -1; width: 100%; }
-        #prts-filter-options > #btn-setting { margin-left: 0; }
-        #prts-filter-bar .prts-btn { padding-inline: var(--prts-space-2) !important; }
+    @container prts-filter (max-width: 740px) {
+        .prts-filter-group { width: 100%; }
+        #prts-filter-accounts > #btn-account { flex: 1 1 100px; }
+        #prts-filter-options > .prts-btn { flex-grow: 1; }
     }
-    @container prts-filter (max-width: 280px) {
-        #prts-filter-accounts { grid-template-columns: minmax(0, 1fr); }
+    @container prts-filter (max-width: 410px) {
+        #prts-filter-bar .prts-btn { min-width: 44px; padding-inline: 3px !important; font-size: 13px !important; }
+        #prts-filter-bar .prts-btn > :not(.bp4-button-text) { display: none; }
+        #prts-filter-accounts > #btn-account { flex-basis: 85px; padding-inline: 4px; }
+        #prts-filter-accounts:has(#btn-skland-import:not([hidden])) > #btn-account { flex-basis: 100%; }
+        #prts-filter-accounts > .prts-btn:not(#btn-account) { flex-grow: 0; }
+        #prts-filter-accounts:has(#btn-skland-import:not([hidden])) > .prts-btn:not(#btn-account) { flex-grow: 1; }
     }
     /* Hallmark · component: filter results · theme: existing PRTS tokens
      * states: loading, summary, empty, pending, focus; pre-emit critique: P5 H4 E4 S5 R5 V4 */
@@ -4289,13 +4307,15 @@ Object.entries({
             select.setAttribute('aria-label', id === 'btn-account' ? '切换当前账号' : '选择导入目标账号');
         }
         const ids = getAccountIds();
-        const signature = JSON.stringify(ids.map(accountId => [accountId, getAccountLabel(accountId)]));
+        const signature = JSON.stringify(ids.map(accountId => [accountId, getAccountLabel(accountId),
+            id === 'btn-account' ? getAccountOperatorCount(accountId) : null]));
         if (select.dataset.accounts !== signature) {
             select.replaceChildren(...ids.map(accountId => {
                 const option = document.createElement('option');
                 option.value = String(accountId);
                 const label = getAccountLabel(accountId);
-                option.textContent = label === getDefaultAccountLabel(accountId) ? label : `${label}（账号 ${accountId}）`;
+                const name = label === getDefaultAccountLabel(accountId) ? label : `${label}（账号 ${accountId}）`;
+                option.textContent = id === 'btn-account' ? `${name} · ${getAccountOperatorCount(accountId)} 人` : name;
                 return option;
             }));
             select.dataset.accounts = signature;
@@ -5681,7 +5701,7 @@ Object.entries({
         title.textContent = `导入到 ${getAccountLabel(targetAccountId)}`;
         const subtitle = document.createElement('p');
         subtitle.className = 'prts-import-subtitle';
-        subtitle.textContent = '选择文件或粘贴 JSON/TXT 文本，核对预览并确认后，会替换此账号的干员名单和练度。';
+        subtitle.textContent = '导入前请核对目标账号。确认后会替换该账号的干员名单和练度。';
         headingWrap.appendChild(title);
         headingWrap.appendChild(subtitle);
 
@@ -5746,6 +5766,7 @@ Object.entries({
         status.textContent = '请选择文件，或在文本框粘贴干员数据后导入。';
 
         const setBusy = busy => {
+            sklandBtn.disabled = busy;
             fileBtn.disabled = busy;
             pasteBtn.disabled = busy;
         };
@@ -5783,10 +5804,16 @@ Object.entries({
             }
         };
 
-        actions.appendChild(fileBtn);
+        const sources = document.createElement('div');
+        sources.className = 'prts-import-sources';
+        const sklandBtn = createPrtsButton({ className: 'prts-import-action', text: '森空岛导入',
+            icon: 'skland', title: '打开森空岛，在新页面选择目标账号', onClick: handleOpenSklandImport });
+        sources.appendChild(sklandBtn);
+        sources.appendChild(fileBtn);
         actions.appendChild(pasteBtn);
         actions.appendChild(cancelBtn);
 
+        body.appendChild(sources);
         body.appendChild(label);
         body.appendChild(textarea);
         body.appendChild(help);
@@ -5910,21 +5937,11 @@ Object.entries({
     }
 
     function updateFilterButtonStyles() {
-        const perfectBtn = document.getElementById('btn-perfect');
-        const supportBtn = document.getElementById('btn-support');
-        const trainingBtn = document.getElementById('btn-training');
-        if (!perfectBtn || !supportBtn) return;
-
-        perfectBtn.classList.remove('prts-active');
-        supportBtn.classList.remove('prts-active');
-        perfectBtn.setAttribute('aria-pressed', CONFIG.filterMode === 'PERFECT' ? 'true' : 'false');
-        supportBtn.setAttribute('aria-pressed', CONFIG.filterMode === 'SUPPORT' ? 'true' : 'false');
-
-        if (CONFIG.filterMode === 'PERFECT') perfectBtn.classList.add('prts-active');
-        else if (CONFIG.filterMode === 'SUPPORT') supportBtn.classList.add('prts-active');
-        if (trainingBtn) {
-            trainingBtn.classList.toggle('prts-active', CONFIG.trainingCheck);
-            trainingBtn.setAttribute('aria-pressed', String(CONFIG.trainingCheck));
+        for (const [id, active] of [['btn-any', CONFIG.filterMode === 'NONE'], ['btn-perfect', CONFIG.filterMode === 'PERFECT'],
+            ['btn-support', CONFIG.filterMode === 'SUPPORT'], ['btn-training', CONFIG.trainingCheck]]) {
+            const button = document.getElementById(id);
+            button?.classList.toggle('prts-active', active);
+            button?.setAttribute('aria-pressed', String(active));
         }
     }
 
@@ -5979,13 +5996,15 @@ Object.entries({
             const filtering = ownedOpsSet.size > 0 && (CONFIG.filterMode !== 'NONE' || CONFIG.trainingCheck);
             summaryText = `${scope} ${stats.totalCards} 份作业`;
             if (filtering) {
-                summaryText += `，可用 ${stats.availableCards} 份，需助战 ${stats.supportCards} 份，待核验 ${stats.pendingCards} 份，不符合 ${stats.unavailableCards} 份`;
+                summaryText = [`${scope} ${stats.totalCards}`, `可用 ${stats.availableCards}`,
+                    stats.supportCards && `需助战 ${stats.supportCards}`, stats.pendingCards && `待核验 ${stats.pendingCards}`,
+                    stats.unavailableCards && `不符合 ${stats.unavailableCards}`].filter(Boolean).join(' · ');
             } else if (stats.totalCards) {
                 summaryText += ownedOpsSet.size ? '，未开启筛选' : '，请先导入干员数据后筛选';
             }
             if (stats.hiddenBlockedCards) summaryText += `，已隐藏黑名单用户作业 ${stats.hiddenBlockedCards} 份`;
             if (stats.hiddenVideoCards) summaryText += `，已隐藏视频作业 ${stats.hiddenVideoCards} 份`;
-            summaryText += '。';
+            if (!filtering) summaryText += '。';
 
             if (!stats.totalCards) {
                 messageText = list ? '本作业集暂无作业。' : '当前页面暂无作业。正在加载时请稍候，也可调整搜索条件或翻页。';
@@ -5998,9 +6017,7 @@ Object.entries({
                     messageText = `${scope}暂未找到已确认可用的作业，已保留 ${stats.pendingCards} 份待核验作业。请查看卡片提示或补充干员数据。`;
                 } else {
                     showAll = CONFIG.displayMode === 'HIDE' && !stats.visibleCards;
-                    messageText = showAll
-                        ? `${scope}没有符合当前筛选条件的作业，已隐藏 ${stats.unavailableCards} 份。可切换为置灰模式查看原因，或调整筛选条件、切换账号${list ? '' : '、查看其他页'}。`
-                        : `${scope}没有符合当前筛选条件的作业。请调整筛选条件、切换账号${list ? '' : '，或查看其他页'}。`;
+                    if (showAll) messageText = `${scope}没有符合当前筛选条件的作业，已隐藏 ${stats.unavailableCards} 份。可切换为置灰模式查看原因。`;
                 }
             }
         }
@@ -6032,7 +6049,7 @@ Object.entries({
             controlBar = document.createElement('div');
             controlBar.id = 'prts-filter-bar';
         }
-        controlBar.setAttribute('role', 'toolbar');
+        controlBar.setAttribute('role', 'group');
         controlBar.setAttribute('aria-label', 'Better-PRTS-Plus 筛选工具栏');
 
         if (searchRow.nextElementSibling !== controlBar) {
@@ -6062,7 +6079,7 @@ Object.entries({
         if (getAccountIds().length < 3) {
             const existing = document.getElementById('btn-account');
             if (existing && existing.tagName !== 'BUTTON') existing.remove();
-            const label = getAccountLabel(activeAccountId);
+            const label = `${getAccountLabel(activeAccountId)} · ${ownedOpsSet.size} 人`;
             accountControl = createPrtsButton({
                 id: 'btn-account', text: label, icon: 'account', disabled: getAccountIds().length === 1,
                 ariaLabel: `当前账号 ${label}${getAccountIds().length === 1 ? '，仅有一个账号' : '，点击切换账号'}`, onClick: cycleAccount
@@ -6087,15 +6104,20 @@ Object.entries({
         }
 
         // (2) 导入按钮
-        const importText = ownedOpsSet.size > 0 ? `导入干员 (${ownedOpsSet.size})` : '导入干员';
-        const btnImport = createPrtsButton({ id: 'btn-import', text: importText, icon: 'importOperators', ariaLabel: importText, onClick: handleImport });
+        const btnImport = createPrtsButton({ id: 'btn-import', text: '导入干员', icon: 'importOperators', onClick: handleImport });
+        btnImport.setAttribute('aria-haspopup', 'dialog');
 
         const btnSklandImport = createPrtsButton({ id: 'btn-skland-import', text: '森空岛导入', icon: 'skland', onClick: handleOpenSklandImport });
+
+        btnSklandImport.hidden = ownedOpsSet.size > 0;
 
         // (3) 模式切换
         const displayModeText = CONFIG.displayMode === 'GRAY' ? '置灰模式' : '隐藏模式';
         const displayModeIcon = CONFIG.displayMode === 'GRAY' ? 'grayMode' : 'hideMode';
         const btnSetting = createPrtsButton({ id: 'btn-setting', text: displayModeText, icon: displayModeIcon, pressed: CONFIG.displayMode === 'HIDE', ariaLabel: `当前为${displayModeText}，点击切换显示模式`, onClick: toggleDisplayMode });
+
+        const btnAny = createPrtsButton({ id: 'btn-any', text: '不限', ariaLabel: '不限阵容',
+            onClick: () => toggleFilter('NONE'), pressed: CONFIG.filterMode === 'NONE' });
 
         // (4) 完美阵容
         const btnPerfect = createPrtsButton({
@@ -6123,8 +6145,8 @@ Object.entries({
         btnTraining.title = '核对作业标注的练度要求；缺少数据时提示“待核验”';
 
         [
-            ['prts-filter-accounts', '账号与数据', [accountControl, btnImport, btnSklandImport]],
-            ['prts-filter-options', '筛选条件与显示模式', [btnPerfect, btnSupport, btnTraining, btnSetting]]
+            ['prts-filter-accounts', '账号、导入与显示模式', [accountControl, btnImport, btnSklandImport, btnSetting]],
+            ['prts-filter-options', '阵容与练度筛选', [btnAny, btnPerfect, btnSupport, btnTraining]]
         ].forEach(([id, label, controls], index) => {
             let group = document.getElementById(id);
             if (!group) {

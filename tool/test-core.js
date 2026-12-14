@@ -3801,9 +3801,11 @@ test('grouped toolbar preserves attached controls, account focus and unchanged s
   const optionControls = [...optionsGroup.children];
   assert.deepStrictEqual(originalOrder, [accountGroup, optionsGroup]);
   assert.strictEqual(accountGroup.attributes.get('role'), 'group');
-  assert.strictEqual(optionsGroup.attributes.get('aria-label'), '筛选条件与显示模式');
-  assert.deepStrictEqual(accountControls.map(node => node.id), ['btn-account', 'btn-import', 'btn-skland-import']);
-  assert.deepStrictEqual(optionControls.map(node => node.id), ['btn-perfect', 'btn-support', 'btn-training', 'btn-setting']);
+  assert.strictEqual(optionsGroup.attributes.get('aria-label'), '阵容与练度筛选');
+  assert.deepStrictEqual(accountControls.map(node => node.id), ['btn-account', 'btn-import', 'btn-skland-import', 'btn-setting']);
+  assert(accountControls[2].hidden);
+  assert(control.children[0].textContent.includes('1 人'));
+  assert.deepStrictEqual(optionControls.map(node => node.id), ['btn-any', 'btn-perfect', 'btn-support', 'btn-training']);
   Object.defineProperty(bar.parentElement.firstChild, 'nextElementSibling', { get: () => bar });
   let moves = 0, writes = 0, value = control.value;
   // Keeping the same JS object is insufficient: reattaching it or an ancestor closes native menus.
@@ -3959,6 +3961,7 @@ function createOperatorImportPage(sharedStorage) {
   const readers = [];
   const toasts = [];
   const previews = [];
+  vm.runInContext(fs.readFileSync(path.join(repoRoot, 'src/ui/dom-helpers.js'), 'utf8'), page);
   page.showPrtsConfirm = async options => { previews.push(options); return true; };
   page.document = {
     body, activeElement: null,
@@ -4246,6 +4249,8 @@ test('filter controls preserve saved state and cards on failed writes, then retr
   const state = page.getCurrentAccountState();
   state.accountsData[1] = [];
   page.publishAccountState(state);
+  page.injectFilterControls();
+  assert.strictEqual(button('btn-skland-import').hidden, false);
   const saved = page.GM_getValue('prts_plus_settings');
   page.toggleFilter('SUPPORT');
   page.toggleTrainingCheck();
@@ -4344,7 +4349,7 @@ test('filter statistics partition cards using the same availability results as r
     assert.strictEqual(stats.visibleCards, displayMode === 'HIDE' ? 4 : 5);
     const results = page.document.getElementById('prts-filter-results');
     assert.strictEqual(results.querySelector('.prts-filter-summary').textContent,
-      '本页 6 份作业，可用 1 份，需助战 1 份，待核验 2 份，不符合 1 份，已隐藏视频作业 1 份。');
+      '本页 6 · 可用 1 · 需助战 1 · 待核验 2 · 不符合 1，已隐藏视频作业 1 份');
     assert.strictEqual(results.querySelector('.prts-filter-empty').hidden, true);
     assert.strictEqual(results.attributes.get('aria-live'), 'polite');
     page.injectFilterControls();
@@ -4385,7 +4390,7 @@ test('operation set statistics stay in the loaded drawer and exclude background 
   assert.strictEqual(results.parentElement, content);
   assert.strictEqual(content.children[content.children.indexOf(list) - 1], results);
   assert.strictEqual(page.document.getElementById('prts-filter-bar').children.includes(results), false);
-  assert(results.textContent.includes('本作业集 8 份作业，可用 8 份'));
+  assert(results.textContent.includes('本作业集 8 · 可用 8'));
   assert.strictEqual(page.getCompatibilityDiagnostics().totalCards, 8);
   page.injectFilterControls();
   assert.strictEqual(results.parentElement, content);
@@ -4400,7 +4405,7 @@ test('operation set statistics stay in the loaded drawer and exclude background 
   cards.splice(0, cards.length, background.card);
   selectedTab = null;
   page.applyFilterLogic();
-  assert(page.document.getElementById('prts-filter-results').textContent.includes('本页 1 份作业，可用 1 份'));
+  assert(page.document.getElementById('prts-filter-results').textContent.includes('本页 1 · 可用 1'));
 });
 
 test('card text mutations retry delayed stage badges while script result text is ignored', () => {
@@ -4500,13 +4505,13 @@ test('statistics refresh dirty cards and exclude removed cards without reprocess
   page.requestFilterUpdate({ forceFull: false, dirtyCards: new Set([missing.card]) });
   runOnlyCallback(frames);
   assert.strictEqual(processed, 1);
-  assert(page.document.getElementById('prts-filter-results').textContent.includes('可用 2 份'));
+  assert(page.document.getElementById('prts-filter-results').textContent.includes('可用 2'));
   cards.splice(cards.indexOf(available.card), 1);
   signature = 'changed again';
   page.requestFilterUpdate({ forceFull: false, dirtyCards: new Set([missing.card]) });
   runOnlyCallback(frames);
   assert.strictEqual(processed, 2);
-  assert(page.document.getElementById('prts-filter-results').textContent.includes('本页 1 份作业，可用 1 份'));
+  assert(page.document.getElementById('prts-filter-results').textContent.includes('本页 1 · 可用 1'));
 });
 
 test('statistics reset for empty pages, disabled routes, inactive filters and accounts without data', () => {

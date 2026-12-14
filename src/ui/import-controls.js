@@ -131,7 +131,7 @@
         title.textContent = `导入到 ${getAccountLabel(targetAccountId)}`;
         const subtitle = document.createElement('p');
         subtitle.className = 'prts-import-subtitle';
-        subtitle.textContent = '选择文件或粘贴 JSON/TXT 文本，核对预览并确认后，会替换此账号的干员名单和练度。';
+        subtitle.textContent = '导入前请核对目标账号。确认后会替换该账号的干员名单和练度。';
         headingWrap.appendChild(title);
         headingWrap.appendChild(subtitle);
 
@@ -196,6 +196,7 @@
         status.textContent = '请选择文件，或在文本框粘贴干员数据后导入。';
 
         const setBusy = busy => {
+            sklandBtn.disabled = busy;
             fileBtn.disabled = busy;
             pasteBtn.disabled = busy;
         };
@@ -233,10 +234,16 @@
             }
         };
 
-        actions.appendChild(fileBtn);
+        const sources = document.createElement('div');
+        sources.className = 'prts-import-sources';
+        const sklandBtn = createPrtsButton({ className: 'prts-import-action', text: '森空岛导入',
+            icon: 'skland', title: '打开森空岛，在新页面选择目标账号', onClick: handleOpenSklandImport });
+        sources.appendChild(sklandBtn);
+        sources.appendChild(fileBtn);
         actions.appendChild(pasteBtn);
         actions.appendChild(cancelBtn);
 
+        body.appendChild(sources);
         body.appendChild(label);
         body.appendChild(textarea);
         body.appendChild(help);

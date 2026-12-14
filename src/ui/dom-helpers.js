@@ -239,13 +239,15 @@
             select.setAttribute('aria-label', id === 'btn-account' ? '切换当前账号' : '选择导入目标账号');
         }
         const ids = getAccountIds();
-        const signature = JSON.stringify(ids.map(accountId => [accountId, getAccountLabel(accountId)]));
+        const signature = JSON.stringify(ids.map(accountId => [accountId, getAccountLabel(accountId),
+            id === 'btn-account' ? getAccountOperatorCount(accountId) : null]));
         if (select.dataset.accounts !== signature) {
             select.replaceChildren(...ids.map(accountId => {
                 const option = document.createElement('option');
                 option.value = String(accountId);
                 const label = getAccountLabel(accountId);
-                option.textContent = label === getDefaultAccountLabel(accountId) ? label : `${label}（账号 ${accountId}）`;
+                const name = label === getDefaultAccountLabel(accountId) ? label : `${label}（账号 ${accountId}）`;
+                option.textContent = id === 'btn-account' ? `${name} · ${getAccountOperatorCount(accountId)} 人` : name;
                 return option;
             }));
             select.dataset.accounts = signature;
