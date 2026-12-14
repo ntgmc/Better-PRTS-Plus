@@ -4250,6 +4250,33 @@ test('filter controls preserve saved state and cards on failed writes, then retr
   assert.strictEqual(toasts.at(-1)[0], '请先导入干员数据');
 });
 
+test('switching filters skips decoration and display changes reuse the last match until content changes', () => {
+  const { page, addCard, frames } = createFilterPage('HIDE');
+  const { card, inner } = addCard({ opers: [{ name: 'W' }] });
+  let decorations = 0, matches = 0;
+  const match = page.checkOperationAvailability;
+  page.replaceCardOperatorAvatars = () => { decorations++; };
+  page.checkOperationAvailability = (...args) => { matches++; return match(...args); };
+  runOnlyCallback(frames);
+  assert.strictEqual(card.style.display, 'none');
+  page.toggleDisplayMode();
+  runOnlyCallback(frames);
+  assert.strictEqual(card.style.display, '');
+  assert(inner.querySelector('.prts-status-label').textContent.includes('W'));
+  assert.deepStrictEqual([decorations, matches], [1, 1]);
+  page.toggleFilter('SUPPORT');
+  page.toggleDisplayMode();
+  runOnlyCallback(frames);
+  assert.strictEqual(card.style.display, '');
+  assert.deepStrictEqual([decorations, matches], [1, 2]);
+  inner.__reactFiber$test.memoizedProps.operation = { opers: [{ name: '阿米娅' }] };
+  page.toggleDisplayMode();
+  page.requestFilterUpdate({ forceFull: false, dirtyCards: [card] });
+  runOnlyCallback(frames);
+  assert.strictEqual(inner.querySelector('.prts-status-label'), null);
+  assert.deepStrictEqual([decorations, matches], [2, 3]);
+});
+
 test('empty-results display recovery keeps focus and hidden cards when saving fails', () => {
   const { page, addCard, frames } = createFilterPage('HIDE');
   const missing = addCard({ opers: [{ name: 'W' }] });
@@ -5076,9 +5103,9 @@ test('scroll loading follows English buttons, route exclusions, removed buttons 
 });
 
 test('page observation enhances nested and delayed portals without rescanning the scaffold for card text', () => {
-  const { page, addCard } = createFilterPage('GRAY');
+  const { page, addCard, frames } = createFilterPage('GRAY');
   const { card, inner } = addCard({ opers: [{ name: '阿米娅' }] });
-  let callback, observed = 0, disconnected = false, scaffoldRuns = 0, enhancements = 0;
+  let callback, observed = 0, disconnected = false, scaffoldRuns = 0, enhancements = 0, drained = 0;
   const timers = new Map(), listeners = new Map();
   page.document.addEventListener = (name, listener) => listeners.set(name, listener);
   page.document.removeEventListener = (name, listener) => { assert.strictEqual(listeners.get(name), listener); listeners.delete(name); };
@@ -5086,6 +5113,7 @@ test('page observation enhances nested and delayed portals without rescanning th
   page.MutationObserver = class {
     constructor(fn) { callback = fn; }
     observe() { observed++; }
+    takeRecords() { drained++; return []; }
     disconnect() { disconnected = true; }
   };
   page.setInterval = fn => { timers.set(1, fn); return 1; };
@@ -5097,6 +5125,8 @@ test('page observation enhances nested and delayed portals without rescanning th
   inner.closest = selector => selector.includes('ul > li') ? card : null;
   const stop = page.initPrtsPage();
   assert.strictEqual(observed, 1);
+  runOnlyCallback(frames);
+  assert.strictEqual(drained, 1, 'the initial frame consumes its own card edits');
   assert(listeners.has('focusin'));
   callback([{ type: 'characterData', target: { nodeType: 3, parentElement: inner } }]);
   assert.strictEqual(scaffoldRuns, 1);

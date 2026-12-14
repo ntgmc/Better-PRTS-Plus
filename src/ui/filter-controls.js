@@ -14,7 +14,7 @@
     function toggleDisplayMode() {
         if (!saveFilterPreference('displayMode', CONFIG.displayMode === 'GRAY' ? 'HIDE' : 'GRAY')) return false;
         injectFilterControls();
-        requestFilterUpdate();
+        requestFilterUpdate({ scope: 'display' });
         return true;
     }
 
@@ -25,7 +25,7 @@
         }
         if (!saveFilterPreference('filterMode', normalizeFilterMode(CONFIG.filterMode === mode ? 'NONE' : mode))) return;
         updateFilterButtonStyles();
-        requestFilterUpdate();
+        requestFilterUpdate({ scope: 'match' });
     }
 
     function toggleTrainingCheck() {
@@ -35,7 +35,7 @@
         }
         if (!saveFilterPreference('trainingCheck', !CONFIG.trainingCheck)) return;
         updateFilterButtonStyles();
-        requestFilterUpdate();
+        requestFilterUpdate({ scope: 'match' });
     }
 
     function applySidebarCollapse() {

@@ -961,10 +961,13 @@ Object.entries({
         let frameId = null;
         let delayId = null;
         let pendingCards = null;
-        let forceFull = true;
+        let scope = 'full';
 
         function collect(options = {}) {
-            if (options.forceFull !== false) forceFull = true;
+            // 同一帧合并请求时，完整刷新优先于重新匹配，重新匹配优先于仅切换显示。
+            if (options.forceFull !== false && scope !== 'full') {
+                if (!scope || options.scope !== 'display') scope = options.scope || 'full';
+            }
             if (!options.dirtyCards) return;
             if (!pendingCards) pendingCards = new Set();
             options.dirtyCards.forEach(card => {
@@ -997,15 +1000,17 @@ Object.entries({
             const dirtyCards = pendingCards
                 ? Array.from(pendingCards).filter(card => card.isConnected !== false)
                 : [];
-            const processAll = forceFull || pendingCards === null;
+            const processAll = Boolean(scope) || pendingCards === null;
+            const work = { cards: processAll ? allCards : dirtyCards, processAll,
+                scope: dirtyCards.length ? 'full' : scope || 'full' };
             pendingCards = null;
-            forceFull = false;
-            return { cards: processAll ? allCards : dirtyCards, processAll };
+            scope = null;
+            return work;
         }
 
         function reset() {
             pendingCards = null;
-            forceFull = true;
+            scope = 'full';
         }
 
         function dispose() {
@@ -2168,7 +2173,7 @@ Object.entries({
     async function syncFollowedAuthors(forceRefresh = false) {
         const token = CONFIG.markFollowedAuthors && !isFilterDisabledPage() ? getPrtsFollowToken() : '';
         if (token !== followedAuthorsToken) clearFollowedAuthors();
-        syncFollowedAuthorCards();
+        if (followedAuthorIds.size) syncFollowedAuthorCards();
         if (!token || document.hidden) return;
         followedAuthorsToken = token;
         if (followedAuthorsRequest || (!forceRefresh && Date.now() - followedAuthorsCheckedAt < 60000)) return;
@@ -2210,8 +2215,8 @@ Object.entries({
             ?.querySelector('a[href^="/profile/"]');
         const authorId = operation?.uploaderId ?? author?.getAttribute('href')?.match(/^\/profile\/(\d+)\/?$/)?.[1];
         const isAuthorProfile = window.location.pathname.match(/^\/profile\/(\d+)\/?$/)?.[1] === String(authorId);
-        const followed = CONFIG.markFollowedAuthors && Boolean(author) && !isFollowingOnlyList(card) &&
-            !isAuthorProfile && followedAuthorIds.has(String(authorId));
+        const followed = CONFIG.markFollowedAuthors && Boolean(author) && !isAuthorProfile &&
+            followedAuthorIds.has(String(authorId)) && !isFollowingOnlyList(card);
         cardInner.classList.toggle('prts-followed-card', followed);
         const existing = cardInner.querySelector('.prts-followed-badge');
         if (!followed) {
@@ -5876,7 +5881,7 @@ Object.entries({
     function toggleDisplayMode() {
         if (!saveFilterPreference('displayMode', CONFIG.displayMode === 'GRAY' ? 'HIDE' : 'GRAY')) return false;
         injectFilterControls();
-        requestFilterUpdate();
+        requestFilterUpdate({ scope: 'display' });
         return true;
     }
 
@@ -5887,7 +5892,7 @@ Object.entries({
         }
         if (!saveFilterPreference('filterMode', normalizeFilterMode(CONFIG.filterMode === mode ? 'NONE' : mode))) return;
         updateFilterButtonStyles();
-        requestFilterUpdate();
+        requestFilterUpdate({ scope: 'match' });
     }
 
     function toggleTrainingCheck() {
@@ -5897,7 +5902,7 @@ Object.entries({
         }
         if (!saveFilterPreference('trainingCheck', !CONFIG.trainingCheck)) return;
         updateFilterButtonStyles();
-        requestFilterUpdate();
+        requestFilterUpdate({ scope: 'match' });
     }
 
     function applySidebarCollapse() {
@@ -6772,12 +6777,12 @@ ${formatSklandImportSummary(summary)}`, 'success');
 
         if (heading && !heading.querySelector('.prts-level-badge')) {
             const titleTextNode = heading.querySelector('.whitespace-nowrap.overflow-hidden.text-ellipsis') || heading;
-            let currentText = titleTextNode.innerText.trim();
+            const currentText = titleTextNode.textContent.trim();
 
             let badgeText = null;
             let titleCleanText = currentText;
 
-            const rawCode = stageCodeSpan ? stageCodeSpan.innerText.trim() : "";
+            const rawCode = stageCodeSpan ? stageCodeSpan.textContent.trim() : "";
             const isInternalId = rawCode.includes('_') || (rawCode.length > 5 && /^[a-z]+$/.test(rawCode.replace(/\d/g, '')));
 
             if (rawCode && !isInternalId) {
@@ -6798,11 +6803,11 @@ ${formatSklandImportSummary(summary)}`, 'success');
             }
 
             if (badgeText) {
-                titleTextNode.innerText = titleCleanText;
+                if (titleCleanText !== currentText) titleTextNode.textContent = titleCleanText;
 
                 const badge = document.createElement('span');
                 badge.className = 'prts-level-badge';
-                badge.innerText = badgeText;
+                badge.textContent = badgeText;
                 badge.title = badgeText;
                 heading.insertBefore(badge, heading.firstChild);
             }
@@ -6884,14 +6889,15 @@ ${formatSklandImportSummary(summary)}`, 'success');
 
     function replaceCardOperatorAvatars(cardInner) {
         if (!CONFIG.operatorAvatars) return;
-        const allDivs = Array.from(cardInner.querySelectorAll('div'));
-        const labelDiv = allDivs.find(div => div.innerText.trim() === '干员/干员组');
+        const labelDiv = Array.from(cardInner.querySelectorAll('div'))
+            .find(div => div.textContent.trim() === '干员/干员组');
 
-        if (labelDiv && !labelDiv.dataset.opsProcessed) {
+        if (labelDiv) {
             const tagsContainer = labelDiv.nextElementSibling;
             if (tagsContainer) {
                 const tags = tagsContainer.querySelectorAll(BP_SELECTORS.tag);
                 let grid = tagsContainer.querySelector('.prts-op-grid');
+                if (grid && !Array.from(tags).some(tag => !tag.dataset.opExtracted)) return;
                 if (!grid) {
                     grid = document.createElement('div');
                     grid.className = 'prts-op-grid';
@@ -6901,7 +6907,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
                 tags.forEach(tag => {
                     if (tag.dataset.opExtracted) return;
 
-                    const rawText = tag.innerText.trim();
+                    const rawText = tag.textContent.trim();
                     const cleanText = rawText.replace(/^\[|\]$/g, '');
                     const parts = cleanText.split(/\s+/);
                     const nameKey = parts[0];
@@ -6925,7 +6931,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
                         reportUnknownOperatorName(nameKey, { source: 'card', example: cleanText });
                         newItem = document.createElement('div');
                         newItem.className = 'prts-op-text';
-                        newItem.innerText = nameKey;
+                        newItem.textContent = nameKey;
                         newItem.title = `${nameKey}${extraInfo ? ' ' + extraInfo : ''}`;
                         newItem.setAttribute('aria-label', newItem.title);
                     }
@@ -6933,7 +6939,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
                     if (newItem && extraInfo) {
                         const badge = document.createElement('div');
                         badge.className = 'prts-op-skill';
-                        badge.innerText = extraInfo;
+                        badge.textContent = extraInfo;
                         newItem.appendChild(badge);
                     }
 
@@ -6957,7 +6963,6 @@ ${formatSklandImportSummary(summary)}`, 'success');
 
                     tag.dataset.opExtracted = "true";
                 });
-                labelDiv.dataset.opsProcessed = "true";
             }
         }
     }
@@ -7438,9 +7443,9 @@ ${formatSklandImportSummary(summary)}`, 'success');
         label.dataset.prtsStatusState = state;
     }
 
-    function processOperationCard(card) {
+    function processOperationCard(card, scope = 'full') {
         try {
-            return processOperationCardContent(card);
+            return processOperationCardContent(card, scope);
         } catch (error) {
             console.warn('[Better PRTS] 作业卡片处理失败', error instanceof Error ? error.message : '未知错误');
             const operation = operationCache.get(card)?.resolution.operation;
@@ -7465,7 +7470,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
         }
     }
 
-    function processOperationCardContent(card) {
+    function processOperationCardContent(card, scope) {
         const cardInner = card.querySelector(BP_SELECTORS.card);
         if (!cardInner) {
             const diagnostics = createCardDiagnostics('none');
@@ -7475,13 +7480,20 @@ ${formatSklandImportSummary(summary)}`, 'success');
             return diagnostics;
         }
 
-        if (CONFIG.hidePrtsBadge) getCardTypeTag(cardInner, 'PRTS')?.remove();
-        syncOperationCardTime(cardInner);
-        addStageBadge(cardInner);
-        syncCardStageFilters(cardInner);
-        replaceCardOperatorAvatars(cardInner);
-        cleanBilibiliLinks(cardInner);
-        collapseCardDescription(cardInner);
+        const previous = cardDiagnosticsCache.get(card);
+        if (scope === 'full' || !previous) {
+            if (CONFIG.hidePrtsBadge) getCardTypeTag(cardInner, 'PRTS')?.remove();
+            syncOperationCardTime(cardInner);
+            addStageBadge(cardInner);
+            syncCardStageFilters(cardInner);
+            replaceCardOperatorAvatars(cardInner);
+            cleanBilibiliLinks(cardInner);
+            collapseCardDescription(cardInner);
+        } else if (scope === 'display' && previous.fiberCards &&
+            operationCache.get(card)?.resolution.operation === extractOperationFromFiber(cardInner)) {
+            if (previous.filterStatus === 'unavailable') renderCardMatch(card, cardInner, previous, previous.match);
+            return previous;
+        }
 
         const resolution = getOperationResolutionForCard(card, cardInner);
         const operation = resolution.operation;
@@ -7504,24 +7516,29 @@ ${formatSklandImportSummary(summary)}`, 'success');
             cardDiagnosticsCache.set(card, diagnostics);
             return diagnostics;
         }
-        const { isAvailable, missingCount, missingOps, lowTraining, unknownTraining, trainingIssues, hasRequirements } =
-            checkOperationAvailability(operation, ownedOpsSet, CONFIG.filterMode, accountsTraining[activeAccountId], CONFIG.trainingCheck);
-
+        const match = checkOperationAvailability(operation, ownedOpsSet, CONFIG.filterMode, accountsTraining[activeAccountId], CONFIG.trainingCheck);
+        const { isAvailable, missingCount, unknownTraining, hasRequirements } = match;
         if (!isAvailable) {
             diagnostics.filterStatus = 'unavailable';
+            diagnostics.match = match;
         } else if (diagnostics.noDataCards || (CONFIG.trainingCheck && (unknownTraining.length || !hasRequirements))) {
             diagnostics.filterStatus = 'pending';
         } else {
             diagnostics.filterStatus = CONFIG.filterMode === 'SUPPORT' && missingCount === 1 ? 'support' : 'available';
         }
 
-        if (!isAvailable && CONFIG.displayMode === 'HIDE') {
-            diagnostics.visible = false;
-            if (card.style.display !== 'none') card.style.display = 'none';
-            cardDiagnosticsCache.set(card, diagnostics);
-            return diagnostics;
-        }
+        renderCardMatch(card, cardInner, diagnostics, match);
+        cardDiagnosticsCache.set(card, diagnostics);
+        return diagnostics;
+    }
 
+    function renderCardMatch(card, cardInner, diagnostics, match) {
+        const { isAvailable, missingCount, missingOps, lowTraining, unknownTraining, trainingIssues, hasRequirements } = match;
+        diagnostics.visible = isAvailable || CONFIG.displayMode !== 'HIDE';
+        if (!diagnostics.visible) {
+            if (card.style.display !== 'none') card.style.display = 'none';
+            return;
+        }
         if (card.style.display === 'none') card.style.display = '';
 
         const hasGrayClass = card.classList.contains('prts-card-gray');
@@ -7538,8 +7555,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
 
         if (!showMissingInfo) {
             if (existingLabel) existingLabel.remove();
-            cardDiagnosticsCache.set(card, diagnostics);
-            return diagnostics;
+            return;
         }
 
         let labelText = '';
@@ -7585,9 +7601,6 @@ ${formatSklandImportSummary(summary)}`, 'success');
                 cardInner.appendChild(labelDiv);
             }
         }
-
-        cardDiagnosticsCache.set(card, diagnostics);
-        return diagnostics;
     }
 
     function aggregateCardDiagnostics(cards) {
@@ -7628,7 +7641,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
             if (cards.length === 0) filterUpdateCoordinator.reset();
 
             const work = filterUpdateCoordinator.takeWork(cards);
-            work.cards.forEach(processOperationCard);
+            work.cards.forEach(card => processOperationCard(card, work.scope));
 
             const diagnostics = aggregateCardDiagnostics(cards);
             setCompatibilityDiagnostics(diagnostics);
@@ -7640,6 +7653,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
     }
     let lastRouteKey = getRouteKey();
     let autoLoadMoreObserver = null;
+    let pageObserver = null;
 
     function createAutoLoadMoreObserver() {
         if (typeof IntersectionObserver === 'undefined') return null;
@@ -7704,7 +7718,11 @@ ${formatSklandImportSummary(summary)}`, 'success');
         cancelFrame: id => cancelAnimationFrame(id),
         setDelay: (callback, delay) => setTimeout(callback, delay),
         clearDelay: id => clearTimeout(id),
-        run: () => applyFilterLogic()
+        run: () => {
+            applyFilterLogic();
+            // 只清掉本帧同步写入的装饰和提示，原站后续更新仍由观察器处理。
+            pageObserver?.takeRecords();
+        }
     });
 
     function requestFilterUpdate(options = {}) {
@@ -7898,7 +7916,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
         syncPageScaffold();
         scheduleFilterUpdate(0);
         document.querySelectorAll(BP_SELECTORS.portal).forEach(enhancePopover);
-        const observer = new MutationObserver(mutations => {
+        pageObserver = new MutationObserver(mutations => {
             const { dirtyCards, portals, scaffoldChanged } = collectPageMutations(mutations);
             portals.forEach(portal => { if (portal.isConnected) enhancePopover(portal); });
             if (portals.size) syncBlockedOperationDetails();
@@ -7906,7 +7924,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
             if (scaffoldChanged) syncPageScaffold();
             if (scaffoldChanged || dirtyCards.size) scheduleFilterUpdate(80, { forceFull: false, dirtyCards });
         });
-        observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+        pageObserver.observe(document.body, { childList: true, characterData: true, subtree: true });
 
         const fallbackTimer = setInterval(() => {
             if (document.hidden || handleRouteChange()) return;
@@ -7915,7 +7933,8 @@ ${formatSklandImportSummary(summary)}`, 'success');
             if (missingFilterBar) scheduleFilterUpdate(120);
         }, 3000);
         return () => {
-            observer.disconnect();
+            pageObserver.disconnect();
+            pageObserver = null;
             clearFollowedAuthors();
             autoLoadMoreObserver?.dispose();
             autoLoadMoreObserver = null;

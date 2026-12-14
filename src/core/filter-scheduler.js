@@ -6,10 +6,13 @@
         let frameId = null;
         let delayId = null;
         let pendingCards = null;
-        let forceFull = true;
+        let scope = 'full';
 
         function collect(options = {}) {
-            if (options.forceFull !== false) forceFull = true;
+            // 同一帧合并请求时，完整刷新优先于重新匹配，重新匹配优先于仅切换显示。
+            if (options.forceFull !== false && scope !== 'full') {
+                if (!scope || options.scope !== 'display') scope = options.scope || 'full';
+            }
             if (!options.dirtyCards) return;
             if (!pendingCards) pendingCards = new Set();
             options.dirtyCards.forEach(card => {
@@ -42,15 +45,17 @@
             const dirtyCards = pendingCards
                 ? Array.from(pendingCards).filter(card => card.isConnected !== false)
                 : [];
-            const processAll = forceFull || pendingCards === null;
+            const processAll = Boolean(scope) || pendingCards === null;
+            const work = { cards: processAll ? allCards : dirtyCards, processAll,
+                scope: dirtyCards.length ? 'full' : scope || 'full' };
             pendingCards = null;
-            forceFull = false;
-            return { cards: processAll ? allCards : dirtyCards, processAll };
+            scope = null;
+            return work;
         }
 
         function reset() {
             pendingCards = null;
-            forceFull = true;
+            scope = 'full';
         }
 
         function dispose() {

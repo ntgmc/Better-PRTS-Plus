@@ -120,9 +120,9 @@
         label.dataset.prtsStatusState = state;
     }
 
-    function processOperationCard(card) {
+    function processOperationCard(card, scope = 'full') {
         try {
-            return processOperationCardContent(card);
+            return processOperationCardContent(card, scope);
         } catch (error) {
             console.warn('[Better PRTS] 作业卡片处理失败', error instanceof Error ? error.message : '未知错误');
             const operation = operationCache.get(card)?.resolution.operation;
@@ -147,7 +147,7 @@
         }
     }
 
-    function processOperationCardContent(card) {
+    function processOperationCardContent(card, scope) {
         const cardInner = card.querySelector(BP_SELECTORS.card);
         if (!cardInner) {
             const diagnostics = createCardDiagnostics('none');
@@ -157,13 +157,20 @@
             return diagnostics;
         }
 
-        if (CONFIG.hidePrtsBadge) getCardTypeTag(cardInner, 'PRTS')?.remove();
-        syncOperationCardTime(cardInner);
-        addStageBadge(cardInner);
-        syncCardStageFilters(cardInner);
-        replaceCardOperatorAvatars(cardInner);
-        cleanBilibiliLinks(cardInner);
-        collapseCardDescription(cardInner);
+        const previous = cardDiagnosticsCache.get(card);
+        if (scope === 'full' || !previous) {
+            if (CONFIG.hidePrtsBadge) getCardTypeTag(cardInner, 'PRTS')?.remove();
+            syncOperationCardTime(cardInner);
+            addStageBadge(cardInner);
+            syncCardStageFilters(cardInner);
+            replaceCardOperatorAvatars(cardInner);
+            cleanBilibiliLinks(cardInner);
+            collapseCardDescription(cardInner);
+        } else if (scope === 'display' && previous.fiberCards &&
+            operationCache.get(card)?.resolution.operation === extractOperationFromFiber(cardInner)) {
+            if (previous.filterStatus === 'unavailable') renderCardMatch(card, cardInner, previous, previous.match);
+            return previous;
+        }
 
         const resolution = getOperationResolutionForCard(card, cardInner);
         const operation = resolution.operation;
@@ -186,24 +193,29 @@
             cardDiagnosticsCache.set(card, diagnostics);
             return diagnostics;
         }
-        const { isAvailable, missingCount, missingOps, lowTraining, unknownTraining, trainingIssues, hasRequirements } =
-            checkOperationAvailability(operation, ownedOpsSet, CONFIG.filterMode, accountsTraining[activeAccountId], CONFIG.trainingCheck);
-
+        const match = checkOperationAvailability(operation, ownedOpsSet, CONFIG.filterMode, accountsTraining[activeAccountId], CONFIG.trainingCheck);
+        const { isAvailable, missingCount, unknownTraining, hasRequirements } = match;
         if (!isAvailable) {
             diagnostics.filterStatus = 'unavailable';
+            diagnostics.match = match;
         } else if (diagnostics.noDataCards || (CONFIG.trainingCheck && (unknownTraining.length || !hasRequirements))) {
             diagnostics.filterStatus = 'pending';
         } else {
             diagnostics.filterStatus = CONFIG.filterMode === 'SUPPORT' && missingCount === 1 ? 'support' : 'available';
         }
 
-        if (!isAvailable && CONFIG.displayMode === 'HIDE') {
-            diagnostics.visible = false;
-            if (card.style.display !== 'none') card.style.display = 'none';
-            cardDiagnosticsCache.set(card, diagnostics);
-            return diagnostics;
-        }
+        renderCardMatch(card, cardInner, diagnostics, match);
+        cardDiagnosticsCache.set(card, diagnostics);
+        return diagnostics;
+    }
 
+    function renderCardMatch(card, cardInner, diagnostics, match) {
+        const { isAvailable, missingCount, missingOps, lowTraining, unknownTraining, trainingIssues, hasRequirements } = match;
+        diagnostics.visible = isAvailable || CONFIG.displayMode !== 'HIDE';
+        if (!diagnostics.visible) {
+            if (card.style.display !== 'none') card.style.display = 'none';
+            return;
+        }
         if (card.style.display === 'none') card.style.display = '';
 
         const hasGrayClass = card.classList.contains('prts-card-gray');
@@ -220,8 +232,7 @@
 
         if (!showMissingInfo) {
             if (existingLabel) existingLabel.remove();
-            cardDiagnosticsCache.set(card, diagnostics);
-            return diagnostics;
+            return;
         }
 
         let labelText = '';
@@ -267,9 +278,6 @@
                 cardInner.appendChild(labelDiv);
             }
         }
-
-        cardDiagnosticsCache.set(card, diagnostics);
-        return diagnostics;
     }
 
     function aggregateCardDiagnostics(cards) {
@@ -310,7 +318,7 @@
             if (cards.length === 0) filterUpdateCoordinator.reset();
 
             const work = filterUpdateCoordinator.takeWork(cards);
-            work.cards.forEach(processOperationCard);
+            work.cards.forEach(card => processOperationCard(card, work.scope));
 
             const diagnostics = aggregateCardDiagnostics(cards);
             setCompatibilityDiagnostics(diagnostics);

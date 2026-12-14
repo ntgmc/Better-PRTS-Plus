@@ -111,12 +111,12 @@
 
         if (heading && !heading.querySelector('.prts-level-badge')) {
             const titleTextNode = heading.querySelector('.whitespace-nowrap.overflow-hidden.text-ellipsis') || heading;
-            let currentText = titleTextNode.innerText.trim();
+            const currentText = titleTextNode.textContent.trim();
 
             let badgeText = null;
             let titleCleanText = currentText;
 
-            const rawCode = stageCodeSpan ? stageCodeSpan.innerText.trim() : "";
+            const rawCode = stageCodeSpan ? stageCodeSpan.textContent.trim() : "";
             const isInternalId = rawCode.includes('_') || (rawCode.length > 5 && /^[a-z]+$/.test(rawCode.replace(/\d/g, '')));
 
             if (rawCode && !isInternalId) {
@@ -137,11 +137,11 @@
             }
 
             if (badgeText) {
-                titleTextNode.innerText = titleCleanText;
+                if (titleCleanText !== currentText) titleTextNode.textContent = titleCleanText;
 
                 const badge = document.createElement('span');
                 badge.className = 'prts-level-badge';
-                badge.innerText = badgeText;
+                badge.textContent = badgeText;
                 badge.title = badgeText;
                 heading.insertBefore(badge, heading.firstChild);
             }
@@ -223,14 +223,15 @@
 
     function replaceCardOperatorAvatars(cardInner) {
         if (!CONFIG.operatorAvatars) return;
-        const allDivs = Array.from(cardInner.querySelectorAll('div'));
-        const labelDiv = allDivs.find(div => div.innerText.trim() === '干员/干员组');
+        const labelDiv = Array.from(cardInner.querySelectorAll('div'))
+            .find(div => div.textContent.trim() === '干员/干员组');
 
-        if (labelDiv && !labelDiv.dataset.opsProcessed) {
+        if (labelDiv) {
             const tagsContainer = labelDiv.nextElementSibling;
             if (tagsContainer) {
                 const tags = tagsContainer.querySelectorAll(BP_SELECTORS.tag);
                 let grid = tagsContainer.querySelector('.prts-op-grid');
+                if (grid && !Array.from(tags).some(tag => !tag.dataset.opExtracted)) return;
                 if (!grid) {
                     grid = document.createElement('div');
                     grid.className = 'prts-op-grid';
@@ -240,7 +241,7 @@
                 tags.forEach(tag => {
                     if (tag.dataset.opExtracted) return;
 
-                    const rawText = tag.innerText.trim();
+                    const rawText = tag.textContent.trim();
                     const cleanText = rawText.replace(/^\[|\]$/g, '');
                     const parts = cleanText.split(/\s+/);
                     const nameKey = parts[0];
@@ -264,7 +265,7 @@
                         reportUnknownOperatorName(nameKey, { source: 'card', example: cleanText });
                         newItem = document.createElement('div');
                         newItem.className = 'prts-op-text';
-                        newItem.innerText = nameKey;
+                        newItem.textContent = nameKey;
                         newItem.title = `${nameKey}${extraInfo ? ' ' + extraInfo : ''}`;
                         newItem.setAttribute('aria-label', newItem.title);
                     }
@@ -272,7 +273,7 @@
                     if (newItem && extraInfo) {
                         const badge = document.createElement('div');
                         badge.className = 'prts-op-skill';
-                        badge.innerText = extraInfo;
+                        badge.textContent = extraInfo;
                         newItem.appendChild(badge);
                     }
 
@@ -296,7 +297,6 @@
 
                     tag.dataset.opExtracted = "true";
                 });
-                labelDiv.dataset.opsProcessed = "true";
             }
         }
     }

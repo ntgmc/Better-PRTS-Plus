@@ -1,5 +1,6 @@
     let lastRouteKey = getRouteKey();
     let autoLoadMoreObserver = null;
+    let pageObserver = null;
 
     function createAutoLoadMoreObserver() {
         if (typeof IntersectionObserver === 'undefined') return null;
@@ -64,7 +65,11 @@
         cancelFrame: id => cancelAnimationFrame(id),
         setDelay: (callback, delay) => setTimeout(callback, delay),
         clearDelay: id => clearTimeout(id),
-        run: () => applyFilterLogic()
+        run: () => {
+            applyFilterLogic();
+            // 只清掉本帧同步写入的装饰和提示，原站后续更新仍由观察器处理。
+            pageObserver?.takeRecords();
+        }
     });
 
     function requestFilterUpdate(options = {}) {
@@ -258,7 +263,7 @@
         syncPageScaffold();
         scheduleFilterUpdate(0);
         document.querySelectorAll(BP_SELECTORS.portal).forEach(enhancePopover);
-        const observer = new MutationObserver(mutations => {
+        pageObserver = new MutationObserver(mutations => {
             const { dirtyCards, portals, scaffoldChanged } = collectPageMutations(mutations);
             portals.forEach(portal => { if (portal.isConnected) enhancePopover(portal); });
             if (portals.size) syncBlockedOperationDetails();
@@ -266,7 +271,7 @@
             if (scaffoldChanged) syncPageScaffold();
             if (scaffoldChanged || dirtyCards.size) scheduleFilterUpdate(80, { forceFull: false, dirtyCards });
         });
-        observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+        pageObserver.observe(document.body, { childList: true, characterData: true, subtree: true });
 
         const fallbackTimer = setInterval(() => {
             if (document.hidden || handleRouteChange()) return;
@@ -275,7 +280,8 @@
             if (missingFilterBar) scheduleFilterUpdate(120);
         }, 3000);
         return () => {
-            observer.disconnect();
+            pageObserver.disconnect();
+            pageObserver = null;
             clearFollowedAuthors();
             autoLoadMoreObserver?.dispose();
             autoLoadMoreObserver = null;

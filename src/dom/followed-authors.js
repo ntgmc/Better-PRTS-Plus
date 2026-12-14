@@ -39,7 +39,7 @@
     async function syncFollowedAuthors(forceRefresh = false) {
         const token = CONFIG.markFollowedAuthors && !isFilterDisabledPage() ? getPrtsFollowToken() : '';
         if (token !== followedAuthorsToken) clearFollowedAuthors();
-        syncFollowedAuthorCards();
+        if (followedAuthorIds.size) syncFollowedAuthorCards();
         if (!token || document.hidden) return;
         followedAuthorsToken = token;
         if (followedAuthorsRequest || (!forceRefresh && Date.now() - followedAuthorsCheckedAt < 60000)) return;
@@ -81,8 +81,8 @@
             ?.querySelector('a[href^="/profile/"]');
         const authorId = operation?.uploaderId ?? author?.getAttribute('href')?.match(/^\/profile\/(\d+)\/?$/)?.[1];
         const isAuthorProfile = window.location.pathname.match(/^\/profile\/(\d+)\/?$/)?.[1] === String(authorId);
-        const followed = CONFIG.markFollowedAuthors && Boolean(author) && !isFollowingOnlyList(card) &&
-            !isAuthorProfile && followedAuthorIds.has(String(authorId));
+        const followed = CONFIG.markFollowedAuthors && Boolean(author) && !isAuthorProfile &&
+            followedAuthorIds.has(String(authorId)) && !isFollowingOnlyList(card);
         cardInner.classList.toggle('prts-followed-card', followed);
         const existing = cardInner.querySelector('.prts-followed-badge');
         if (!followed) {
