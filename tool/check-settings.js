@@ -57,6 +57,18 @@ async function checkFiltersAndDragging(page, context, theme, saved, failSave) {
   }
   const ball = page.locator('.prts-float-btn');
   const container = page.locator('#prts-float-container');
+  const hit = await ball.boundingBox();
+  assert(hit.width >= 44 && hit.height >= 44 && hit.x >= 0 && hit.x + hit.width <= 375);
+  assert.equal(await ball.locator('svg').evaluate(node => getComputedStyle(node).opacity), '1');
+  await ball.tap();
+  await page.locator('#prts-settings-accounts-button').tap();
+  await page.locator('#prts-settings-skland-sync-button').tap();
+  assert.equal(await page.locator('#prts-settings-panel:visible, .prts-submenu-panel:visible').count(), 1);
+  await page.locator('#prts-skland-sync-panel .prts-submenu-close').tap();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'prts-settings-skland-sync-button');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  assert(await ball.evaluate(node => node === document.activeElement));
   const drag = async (x, y) => {
     await ball.focus();
     await page.waitForTimeout(400);

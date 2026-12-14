@@ -1051,8 +1051,12 @@
     #prts-float-container.snap-left .prts-float-btn::after { left: auto; right: 5px; }
     #prts-float-container:is(:hover, :focus-within, .prts-float-open, .is-dragging) .prts-float-btn::after { opacity: 0; }
     #prts-float-container:is(:hover, :focus-within, .prts-float-open, .is-dragging) .prts-float-btn svg { opacity: 1; }
-    /* Hallmark · component: settings panel · theme: existing PRTS tokens
-     * states: open, saved, pending reload, focus; pre-emit critique: P5 H4 E4 S5 R5 V4 */
+    @media (pointer: coarse), (hover: none) {
+        #prts-float-container:not(.is-dragging) { transform: none !important; }
+        #prts-float-container .prts-float-btn { width: 44px; height: 44px; color: var(--prts-color-primary-hover) !important; }
+        #prts-float-container .prts-float-btn::after { display: none; }
+        #prts-float-container .prts-float-btn svg { opacity: 1; }
+    }
     .prts-settings-panel {
         box-sizing: border-box;
         display: flex;
@@ -1104,6 +1108,16 @@
     .prts-submenu-panel.prts-submenu-left { --prts-submenu-offset: 20px; --prts-submenu-origin: top right; }
     .prts-submenu-panel.is-open { z-index: calc(4 + var(--prts-submenu-depth, 1)); visibility: visible; opacity: 1; pointer-events: auto; transform: translateX(0) scale(1); }
     .prts-submenu-panel * { box-sizing: border-box; }
+    .prts-submenu-close .bp4-button-text { display: none; }
+    #prts-float-container.prts-single-panel :is(.prts-float-btn, .prts-settings-panel, .prts-submenu-panel) { transition: none; }
+    #prts-float-container.prts-single-panel.prts-float-open > .prts-float-btn,
+    #prts-float-container.prts-single-panel:has(.is-current) :is(.prts-settings-panel, .prts-submenu-panel:not(.is-current)) {
+        visibility: hidden; opacity: 0; pointer-events: none; transform: none;
+    }
+    .prts-single-panel .prts-submenu-panel > .prts-modal-head { justify-content: flex-start; gap: 12px; }
+    .prts-single-panel .prts-submenu-close { order: -1; flex-basis: 60px; }
+    .prts-single-panel .prts-submenu-close .bp4-button-text { display: inline; }
+    #prts-float-container.prts-single-panel :is(.prts-submenu-close .prts-icon, .prts-submenu-arrow) { transform: none; }
     .prts-submenu-panel > .prts-modal-head { flex-shrink: 0; align-items: center; padding: var(--prts-space-2) var(--prts-space-3); }
     .prts-submenu-panel .prts-modal-title { font-size: 14px; }
     .prts-submenu-content { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--prts-space-1) var(--prts-space-3) var(--prts-space-3); }

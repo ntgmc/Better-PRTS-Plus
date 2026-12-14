@@ -3710,8 +3710,12 @@ Object.entries({
     #prts-float-container.snap-left .prts-float-btn::after { left: auto; right: 5px; }
     #prts-float-container:is(:hover, :focus-within, .prts-float-open, .is-dragging) .prts-float-btn::after { opacity: 0; }
     #prts-float-container:is(:hover, :focus-within, .prts-float-open, .is-dragging) .prts-float-btn svg { opacity: 1; }
-    /* Hallmark · component: settings panel · theme: existing PRTS tokens
-     * states: open, saved, pending reload, focus; pre-emit critique: P5 H4 E4 S5 R5 V4 */
+    @media (pointer: coarse), (hover: none) {
+        #prts-float-container:not(.is-dragging) { transform: none !important; }
+        #prts-float-container .prts-float-btn { width: 44px; height: 44px; color: var(--prts-color-primary-hover) !important; }
+        #prts-float-container .prts-float-btn::after { display: none; }
+        #prts-float-container .prts-float-btn svg { opacity: 1; }
+    }
     .prts-settings-panel {
         box-sizing: border-box;
         display: flex;
@@ -3763,6 +3767,16 @@ Object.entries({
     .prts-submenu-panel.prts-submenu-left { --prts-submenu-offset: 20px; --prts-submenu-origin: top right; }
     .prts-submenu-panel.is-open { z-index: calc(4 + var(--prts-submenu-depth, 1)); visibility: visible; opacity: 1; pointer-events: auto; transform: translateX(0) scale(1); }
     .prts-submenu-panel * { box-sizing: border-box; }
+    .prts-submenu-close .bp4-button-text { display: none; }
+    #prts-float-container.prts-single-panel :is(.prts-float-btn, .prts-settings-panel, .prts-submenu-panel) { transition: none; }
+    #prts-float-container.prts-single-panel.prts-float-open > .prts-float-btn,
+    #prts-float-container.prts-single-panel:has(.is-current) :is(.prts-settings-panel, .prts-submenu-panel:not(.is-current)) {
+        visibility: hidden; opacity: 0; pointer-events: none; transform: none;
+    }
+    .prts-single-panel .prts-submenu-panel > .prts-modal-head { justify-content: flex-start; gap: 12px; }
+    .prts-single-panel .prts-submenu-close { order: -1; flex-basis: 60px; }
+    .prts-single-panel .prts-submenu-close .bp4-button-text { display: inline; }
+    #prts-float-container.prts-single-panel :is(.prts-submenu-close .prts-icon, .prts-submenu-arrow) { transform: none; }
     .prts-submenu-panel > .prts-modal-head { flex-shrink: 0; align-items: center; padding: var(--prts-space-2) var(--prts-space-3); }
     .prts-submenu-panel .prts-modal-title { font-size: 14px; }
     .prts-submenu-content { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--prts-space-1) var(--prts-space-3) var(--prts-space-3); }
@@ -7985,7 +7999,9 @@ ${formatSklandImportSummary(summary)}`, 'success');
         const top = viewport?.offsetTop || 0;
         const width = viewport?.width || window.innerWidth;
         const height = viewport?.height || window.innerHeight;
+        const singlePanel = width < 720;
         const savedPos = CONFIG.floatingPosition;
+        container.classList.toggle('prts-single-panel', singlePanel);
         const ballTop = Math.max(top, Math.min(
             parseFloat(savedPos.top) / 100 * window.innerHeight, top + height - container.offsetHeight
         ));
@@ -8001,7 +8017,8 @@ ${formatSklandImportSummary(summary)}`, 'success');
         // 以悬浮球为锚点，空间不足时贴合可见视口；面板不参与拖拽区域的尺寸计算。
         const ballLeft = left + (savedPos.isRight ? width - container.offsetWidth : 0);
         const preferredLeft = savedPos.isRight ? ballLeft - 7 - panel.offsetWidth : ballLeft + container.offsetWidth + 7;
-        const panelLeft = Math.max(left + 12, Math.min(preferredLeft, left + width - panel.offsetWidth - 12));
+        const panelLeft = singlePanel ? left + (width - panel.offsetWidth) / 2
+            : Math.max(left + 12, Math.min(preferredLeft, left + width - panel.offsetWidth - 12));
         const panelTop = Math.max(top + 12, Math.min(ballTop, top + height - panel.offsetHeight - 12));
         panel.style.left = `${panelLeft - ballLeft}px`;
         panel.style.right = 'auto';
@@ -8009,13 +8026,19 @@ ${formatSklandImportSummary(summary)}`, 'success');
 
         container.classList.toggle('prts-submenu-left', savedPos.isRight);
         container.querySelectorAll('.prts-submenu-panel').forEach(submenu => {
+            submenu.style.maxHeight = `${Math.max(0, height - 24)}px`;
+            if (singlePanel) {
+                submenu.style.setProperty('--prts-submenu-width', `${Math.max(0, width - 24)}px`);
+                submenu.style.left = `${left + (width - submenu.offsetWidth) / 2 - ballLeft}px`;
+                submenu.style.top = `${top + (height - submenu.offsetHeight) / 2 - ballTop}px`;
+                return;
+            }
             const parent = document.getElementById(submenu.dataset.parentPanelId) || panel;
             const parentLeft = ballLeft + parseFloat(parent.style.left);
             const roomLeft = parentLeft - left - 12;
             const roomRight = left + width - 12 - parentLeft - parent.offsetWidth;
             let opensLeft = parent === panel ? savedPos.isRight : parent.classList.contains('prts-submenu-left');
             submenu.style.setProperty('--prts-submenu-width', `${Math.max(0, width - 48)}px`);
-            submenu.style.maxHeight = `${Math.max(0, height - 24)}px`;
             const fitsLeft = roomLeft >= submenu.offsetWidth + 8;
             const fitsRight = roomRight >= submenu.offsetWidth + 8;
             if (opensLeft ? !fitsLeft && fitsRight : !fitsRight && fitsLeft) opensLeft = !opensLeft;
@@ -8126,6 +8149,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
             submenus.forEach(submenu => {
                 const open = path.includes(submenu);
                 submenu.panel.classList.toggle('is-open', open);
+                submenu.panel.classList.toggle('is-current', submenu === next);
                 submenu.panel.inert = !open;
                 submenu.panel.setAttribute('aria-hidden', String(!open));
                 submenu.button.setAttribute('aria-expanded', String(open));
@@ -8155,7 +8179,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
             heading.textContent = label;
             head.appendChild(heading);
             const close = createPrtsButton({
-                className: 'prts-btn prts-submenu-close', icon: 'collapsePanel', ariaLabel: `收起${label}`,
+                className: 'prts-btn prts-submenu-close', icon: 'collapsePanel', text: '返回', ariaLabel: `收起${label}`,
                 onClick: () => setSubmenuOpen(parent)
             });
             head.appendChild(close);
@@ -8512,6 +8536,7 @@ ${formatSklandImportSummary(summary)}`, 'success');
             if (isOpen) updateFloatingLayout();
             container.classList.toggle('prts-float-open', isOpen);
             btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            if (isOpen) content.querySelector('.prts-submenu-button')?.focus({ preventScroll: true });
         };
 
         btn.onclick = (e) => {

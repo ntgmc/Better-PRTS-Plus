@@ -12,7 +12,9 @@
         const top = viewport?.offsetTop || 0;
         const width = viewport?.width || window.innerWidth;
         const height = viewport?.height || window.innerHeight;
+        const singlePanel = width < 720;
         const savedPos = CONFIG.floatingPosition;
+        container.classList.toggle('prts-single-panel', singlePanel);
         const ballTop = Math.max(top, Math.min(
             parseFloat(savedPos.top) / 100 * window.innerHeight, top + height - container.offsetHeight
         ));
@@ -28,7 +30,8 @@
         // 以悬浮球为锚点，空间不足时贴合可见视口；面板不参与拖拽区域的尺寸计算。
         const ballLeft = left + (savedPos.isRight ? width - container.offsetWidth : 0);
         const preferredLeft = savedPos.isRight ? ballLeft - 7 - panel.offsetWidth : ballLeft + container.offsetWidth + 7;
-        const panelLeft = Math.max(left + 12, Math.min(preferredLeft, left + width - panel.offsetWidth - 12));
+        const panelLeft = singlePanel ? left + (width - panel.offsetWidth) / 2
+            : Math.max(left + 12, Math.min(preferredLeft, left + width - panel.offsetWidth - 12));
         const panelTop = Math.max(top + 12, Math.min(ballTop, top + height - panel.offsetHeight - 12));
         panel.style.left = `${panelLeft - ballLeft}px`;
         panel.style.right = 'auto';
@@ -36,13 +39,19 @@
 
         container.classList.toggle('prts-submenu-left', savedPos.isRight);
         container.querySelectorAll('.prts-submenu-panel').forEach(submenu => {
+            submenu.style.maxHeight = `${Math.max(0, height - 24)}px`;
+            if (singlePanel) {
+                submenu.style.setProperty('--prts-submenu-width', `${Math.max(0, width - 24)}px`);
+                submenu.style.left = `${left + (width - submenu.offsetWidth) / 2 - ballLeft}px`;
+                submenu.style.top = `${top + (height - submenu.offsetHeight) / 2 - ballTop}px`;
+                return;
+            }
             const parent = document.getElementById(submenu.dataset.parentPanelId) || panel;
             const parentLeft = ballLeft + parseFloat(parent.style.left);
             const roomLeft = parentLeft - left - 12;
             const roomRight = left + width - 12 - parentLeft - parent.offsetWidth;
             let opensLeft = parent === panel ? savedPos.isRight : parent.classList.contains('prts-submenu-left');
             submenu.style.setProperty('--prts-submenu-width', `${Math.max(0, width - 48)}px`);
-            submenu.style.maxHeight = `${Math.max(0, height - 24)}px`;
             const fitsLeft = roomLeft >= submenu.offsetWidth + 8;
             const fitsRight = roomRight >= submenu.offsetWidth + 8;
             if (opensLeft ? !fitsLeft && fitsRight : !fitsRight && fitsLeft) opensLeft = !opensLeft;
@@ -153,6 +162,7 @@
             submenus.forEach(submenu => {
                 const open = path.includes(submenu);
                 submenu.panel.classList.toggle('is-open', open);
+                submenu.panel.classList.toggle('is-current', submenu === next);
                 submenu.panel.inert = !open;
                 submenu.panel.setAttribute('aria-hidden', String(!open));
                 submenu.button.setAttribute('aria-expanded', String(open));
@@ -182,7 +192,7 @@
             heading.textContent = label;
             head.appendChild(heading);
             const close = createPrtsButton({
-                className: 'prts-btn prts-submenu-close', icon: 'collapsePanel', ariaLabel: `收起${label}`,
+                className: 'prts-btn prts-submenu-close', icon: 'collapsePanel', text: '返回', ariaLabel: `收起${label}`,
                 onClick: () => setSubmenuOpen(parent)
             });
             head.appendChild(close);
@@ -539,6 +549,7 @@
             if (isOpen) updateFloatingLayout();
             container.classList.toggle('prts-float-open', isOpen);
             btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            if (isOpen) content.querySelector('.prts-submenu-button')?.focus({ preventScroll: true });
         };
 
         btn.onclick = (e) => {

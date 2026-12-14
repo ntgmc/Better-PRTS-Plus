@@ -260,7 +260,12 @@ async function checkNestedNavigation(browser, theme, isRight) {
       const [, parent, child] = layout;
       assert(child.zIndex > parent.zIndex);
       if (width >= 1440) assert(isRight ? child.right + 7 <= parent.left : child.left >= parent.right + 7);
-      if (width < 768) assert(Math.abs((isRight ? parent.right - child.right : child.left - parent.left) - 24) < 1);
+      if (width < 720) {
+        assert.equal(await accounts.isVisible(), false);
+        assert.equal(await page.locator('#prts-settings-panel').isVisible(), false);
+        assert.equal(await sync.isVisible(), true);
+        assert.equal(child.width, Math.min(340, width - 24));
+      }
       report.layouts.push({ theme, host: 'prts', state: 'nested-navigation', width, isRight, boxes: layout });
       await page.screenshot({ path: path.join(output, `${theme}-prts-nested-${isRight ? 'right' : 'left'}-${width}.png`) });
       await page.getByRole('button', { name: '收起森空岛快捷刷新', exact: true }).click();

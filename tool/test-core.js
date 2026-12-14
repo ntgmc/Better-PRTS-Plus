@@ -2641,8 +2641,9 @@ test('floating layout cascades both edges and keeps parent and child within the 
         if (width >= 768) {
           assert(isRight ? aboutLeft + about.offsetWidth + 8 <= panelLeft : aboutLeft >= panelLeft + panel.offsetWidth + 8);
         } else {
-          assert.strictEqual(about.offsetWidth, panel.offsetWidth - 24);
-          assert.strictEqual(isRight ? panelLeft + panel.offsetWidth - aboutLeft - about.offsetWidth : aboutLeft - panelLeft, 24);
+          assert(container.classList.contains('prts-single-panel'));
+          assert.strictEqual(about.offsetWidth, Math.min(340, width - 24));
+          assert.strictEqual(aboutLeft + about.offsetWidth / 2, offsetLeft + width / 2);
         }
         const syncLeft = ballLeft + parseFloat(syncPanel.style.left);
         const syncTop = ballTop + parseFloat(syncPanel.style.top);
@@ -2651,8 +2652,8 @@ test('floating layout cascades both edges and keeps parent and child within the 
         if (width >= 1440) {
           assert(isRight ? syncLeft + syncPanel.offsetWidth + 8 <= aboutLeft : syncLeft >= aboutLeft + about.offsetWidth + 8);
         } else if (width < 768) {
-          assert.strictEqual(syncPanel.offsetWidth, about.offsetWidth - 24);
-          assert.strictEqual(isRight ? aboutLeft + about.offsetWidth - syncLeft - syncPanel.offsetWidth : syncLeft - aboutLeft, 24);
+          assert.strictEqual(syncPanel.offsetWidth, about.offsetWidth);
+          assert.strictEqual(syncLeft, aboutLeft);
         }
         assert.strictEqual(container.classList.contains('prts-submenu-left'), isRight);
         assert.strictEqual(parseFloat(panel.style['--prts-panel-width']), width - 24);
